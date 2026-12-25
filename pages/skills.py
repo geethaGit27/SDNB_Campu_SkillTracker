@@ -1,161 +1,213 @@
 
 import streamlit as st
+import sqlite3
 import pandas as pd
+from pathlib import Path
 
-from database import (
-    initialize_database,
-    initialize_skill_tables,
-    get_all_departments,
-    get_all_users,
-    get_user_department_ids,
-    add_skill,
-    get_all_skills,
-    update_skill_status
-)
+st.title("💻 Skill Management")
+st.caption("Department-wise Skill Development Tracking")
 
-# --------------------------------------------------
-# PAGE CONFIGURATION
-# --------------------------------------------------
+# DATABASE
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
 
-st.set_page_config(
-    page_title="Skill Management",
-    page_icon="📚",
-    layout="wide"
-)
+DB_PATH = DATA_DIR / "campus_tracker.db"
 
-initialize_database()
-initialize_skill_tables()
 
-# --------------------------------------------------
-# ACCESS CONTROL
-# --------------------------------------------------
+def get_connection():
+    return sqlite3.connect(DB_PATH)
 
-user = st.session_state.get("user")
 
-if not user:
-    st.error("Please log in first.")
-    st.stop()
+# INITIALIZE TABLES
+def initialize_tables():
 
-role = user.get("role")
+    conn = get_connection()
 
-if role not in ["Admin", "Staff"]:
-    st.error("You do not have permission to access this page.")
-    st.stop()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS skills (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            skill_name TEXT NOT NULL,
+            category TEXT,
+            department_id INTEGER,
+            academic_year TEXT,
+            batch TEXT,
+            sessions_per_week INTEGER DEFAULT 1,
+            status TEXT DEFAULT 'Active',
+            UNIQUE(skill_name, department_id, academic_year, batch)
+        )
+    """)
 
-st.title("📚 Skill Management")
-st.caption("Create and manage department-wise skill development programmes.")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS skill_assignments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            skill_id INTEGER,
+            mentor_name TEXT,
+            assigned_date TEXT,
+            FOREIGN KEY(skill_id) REFERENCES skills(id)
+        )
+    """)
 
-# --------------------------------------------------
-# FETCH DATABASE DATA
-# --------------------------------------------------
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS weekly_updates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            skill_id INTEGER,
+            week_start TEXT,
+            target_sessions INTEGER DEFAULT 0,
+            completed_sessions INTEGER DEFAULT 0,
+            completion_status TEXT,
+            remarks TEXT,
+            FOREIGN KEY(skill_id) REFERENCES skills(id)
+        )
+    """)
 
-try:
-    departments = [
-        dict(d) for d in get_all_departments()
-    ]
+    conn.commit()
+    conn.close()
 
-    users = [
-        dict(u) for u in get_all_users()
-    ]
 
-    skills = [
-        dict(s) for s in get_all_skills()
-    ]
+initialize_tables()
 
-except Exception as error:
-    st.error(f"Unable to load data: {error}")
-    st.stop()
 
-# --------------------------------------------------
-# DEPARTMENT ACCESS
-# --------------------------------------------------
+# DEPARTMENTS
+def get_departments():
 
-departments = [
-    d for d in departments
-    if d["is_active"]
-]
+    conn = get_connection()
 
-if role == "Admin":
+    df = pd.read_sql_query("""
+        SELECT id, department_name
+        FROM departments
+        WHERE status='Active'
+        ORDER BY department_name
+    """, conn)
 
-    allowed_departments = departments
+    conn.close()
+    return df
 
-else:
 
-    assigned_ids = [
-        int(x)
-        for x in get_user_department_ids(user["id"])
-    ]
+# ADD SKILL
+def add_skill(data):
 
-    allowed_departments = [
-        d for d in departments
-        if int(d["id"]) in assigned_ids
-    ]
+    conn = get_connection()
 
-department_options = {
-    d["id"]: d["department_name"]
-    for d in allowed_departments
-}
+    try:
 
-# --------------------------------------------------
-# MENTOR LIST
-# --------------------------------------------------
+        conn.execute("""
+            INSERT INTO skills (
+                skill_name,
+                category,
+                department_id,
+                academic_year,
+                batch,
+                sessions_per_week
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, data)
 
-mentors = [
-    u for u in users
-    if u["role"] == "Staff" and u["is_active"]
-]
+        conn.commit()
+        return True
 
-mentor_options = {
-    u["id"]: u["full_name"]
-    for u in mentors
-}
+    except sqlite3.IntegrityError:
+        return False
 
-# --------------------------------------------------
-# CREATE NEW SKILL
-# --------------------------------------------------
+    finally:
+        conn.close()
 
-st.subheader("➕ Create New Skill")
 
-if not department_options:
+# FETCH SKILLS
+def get_skills():
 
-    st.warning("No department is assigned to your account.")
+    conn = get_connection()
 
-else:
+    df = pd.read_sql_query("""
+        SELECT
+            s.id,
+            s.skill_name,
+            s.category,
+            d.department_name,
+            s.academic_year,
+            s.batch,
+            s.sessions_per_week,
+            s.status
+        FROM skills s
+        LEFT JOIN departments d
+            ON s.department_id = d.id
+        ORDER BY d.department_name, s.skill_name
+    """, conn)
 
-    with st.form("skill_form", clear_on_submit=True):
+    conn.close()
+    return df
 
-        department_id = st.selectbox(
-            "Department",
-            options=list(department_options.keys()),
-            format_func=lambda x: department_options[x]
+
+# ADD WEEKLY UPDATE
+def add_weekly_update(data):
+
+    conn = get_connection()
+
+    conn.execute("""
+        INSERT INTO weekly_updates (
+            skill_id,
+            week_start,
+            target_sessions,
+            completed_sessions,
+            completion_status,
+            remarks
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+    """, data)
+
+    conn.commit()
+    conn.close()
+
+
+# TABS
+tab1, tab2, tab3 = st.tabs([
+    "➕ Add Skill",
+    "📋 Skill List",
+    "📅 Weekly Tracking"
+])
+
+
+# TAB 1
+with tab1:
+
+    st.subheader("Create Skill Assignment")
+
+    departments = get_departments()
+
+    if departments.empty:
+
+        st.warning(
+            "Please add departments first."
         )
 
-        skill_name = st.text_input(
-            "Skill Name",
-            placeholder="Example: Java Programming"
-        )
+    else:
 
-        category = st.selectbox(
-            "Skill Category",
-            [
-                "Technical",
-                "Aptitude",
-                "Communication",
-                "Placement",
-                "Certification",
-                "Domain Specific"
-            ]
-        )
+        with st.form("skill_form"):
 
-        description = st.text_area("Skill Description")
+            skill_name = st.text_input(
+                "Skill / Subject Name"
+            )
 
-        col1, col2 = st.columns(2)
+            category = st.selectbox(
+                "Category",
+                [
+                    "Technical",
+                    "Aptitude",
+                    "Communication",
+                    "Placement",
+                    "Certification",
+                    "Project"
+                ]
+            )
 
-        with col1:
+            department = st.selectbox(
+                "Department",
+                departments["department_name"].tolist()
+            )
 
             academic_year = st.selectbox(
                 "Academic Year",
-                ["2026-2027", "2027-2028", "2028-2029"]
+                ["I Year", "II Year", "III Year"]
             )
 
             batch = st.selectbox(
@@ -163,219 +215,153 @@ else:
                 ["2024-2027", "2025-2028", "2026-2029"]
             )
 
-        with col2:
-
-            semester = st.selectbox(
-                "Semester",
-                [
-                    "Semester 1",
-                    "Semester 2",
-                    "Semester 3",
-                    "Semester 4",
-                    "Semester 5",
-                    "Semester 6"
-                ]
-            )
-
             sessions = st.number_input(
-                "Sessions Per Week",
+                "Sessions per Week",
                 min_value=1,
                 max_value=10,
-                value=2
+                value=1
             )
 
-        mentor_id = st.selectbox(
-            "Assigned Mentor",
-            options=list(mentor_options.keys()),
-            format_func=lambda x: mentor_options[x],
-            index=None,
-            placeholder="Select mentor"
-        ) if mentor_options else None
+            submit = st.form_submit_button(
+                "Save Skill",
+                use_container_width=True
+            )
 
-        submitted = st.form_submit_button(
-            "Save Skill",
-            use_container_width=True
-        )
+            if submit:
 
-        if submitted:
+                if not skill_name.strip():
 
-            if not skill_name.strip():
+                    st.error("Enter skill name.")
 
-                st.error("Please enter a skill name.")
+                else:
 
-            else:
-
-                try:
-
-                    add_skill(
-                        department_id,
-                        skill_name.strip(),
-                        category,
-                        description.strip(),
-                        academic_year,
-                        batch,
-                        semester,
-                        int(sessions),
-                        mentor_id
+                    department_id = int(
+                        departments.loc[
+                            departments["department_name"] == department,
+                            "id"
+                        ].iloc[0]
                     )
 
-                    st.success("Skill created successfully!")
-                    st.rerun()
+                    result = add_skill((
+                        skill_name.strip(),
+                        category,
+                        department_id,
+                        academic_year,
+                        batch,
+                        sessions
+                    ))
 
-                except Exception as error:
+                    if result:
+                        st.success("Skill added successfully!")
+                        st.rerun()
+                    else:
+                        st.error("This skill assignment already exists.")
 
-                    st.error(f"Unable to save skill: {error}")
 
-st.divider()
+# TAB 2
+with tab2:
 
-# --------------------------------------------------
-# REFRESH SKILL DIRECTORY
-# --------------------------------------------------
+    st.subheader("All Skill Assignments")
 
-try:
+    skills = get_skills()
 
-    skills = [
-        dict(s) for s in get_all_skills()
-    ]
+    st.metric("Total Skill Assignments", len(skills))
 
-except Exception as error:
+    if not skills.empty:
 
-    st.error(f"Unable to retrieve skills: {error}")
-    st.stop()
-
-if role == "Staff":
-
-    assigned_ids = [
-        int(x)
-        for x in get_user_department_ids(user["id"])
-    ]
-
-    skills = [
-        s for s in skills
-        if int(s["department_id"]) in assigned_ids
-    ]
-
-# --------------------------------------------------
-# SKILL DIRECTORY
-# --------------------------------------------------
-
-st.subheader("📋 Skill Directory")
-
-if skills:
-
-    skill_data = []
-
-    for s in skills:
-
-        skill_data.append({
-
-            "Skill ID": s["id"],
-            "Department": s["department_name"],
-            "Skill": s["skill_name"],
-            "Category": s["category"],
-            "Batch": s["batch"],
-            "Semester": s["semester"],
-            "Sessions / Week": s["sessions_per_week"],
-            "Mentor": s["mentor_name"] or "Not assigned",
-            "Status": "Active" if s["is_active"] else "Inactive"
-
-        })
-
-    df = pd.DataFrame(skill_data)
-
-    st.dataframe(
-        df,
-        use_container_width=True,
-        hide_index=True
-    )
-
-    st.caption(f"Total skills: {len(skills)}")
-
-    st.divider()
-
-    # --------------------------------------------------
-    # UPDATE SKILL STATUS
-    # --------------------------------------------------
-
-    st.subheader("🔐 Update Skill Status")
-
-    skill_options = {
-        int(s["id"]): (
-            f'{s["skill_name"]} - {s["department_name"]}'
+        st.dataframe(
+            skills,
+            use_container_width=True,
+            hide_index=True
         )
-        for s in skills
-    }
 
-    selected_skill_id = st.selectbox(
-        "Select Skill",
-        options=list(skill_options.keys()),
-        format_func=lambda x: skill_options[x],
-        key="skill_status_selection"
-    )
-
-    selected_record = next(
-        s for s in skills
-        if int(s["id"]) == selected_skill_id
-    )
-
-    current_status = (
-        "Active"
-        if selected_record["is_active"]
-        else "Inactive"
-    )
-
-    st.write(f"Current Status: **{current_status}**")
-
-    new_status = st.radio(
-        "Change Status To",
-        ["Active", "Inactive"],
-        index=0 if current_status == "Active" else 1,
-        horizontal=True,
-        key=f"new_skill_status_{selected_skill_id}"
-    )
-
-    if new_status == current_status:
-
-        st.info("The selected skill already has this status.")
+        st.download_button(
+            "Download Skills CSV",
+            skills.to_csv(index=False).encode("utf-8"),
+            "skill_assignments.csv",
+            "text/csv"
+        )
 
     else:
 
-        if st.button(
-            "Update Skill Status",
-            type="primary",
-            use_container_width=True,
-            key="update_skill_status_button"
-        ):
+        st.info("No skills added yet.")
 
-            try:
 
-                # Update database
-                update_skill_status(
-                    selected_skill_id,
-                    new_status == "Active"
-                )
+# TAB 3
+with tab3:
 
-                st.success(
-                    f"{selected_record['skill_name']} "
-                    f"status changed to {new_status}."
-                )
+    st.subheader("Weekly Skill Progress")
 
-                st.rerun()
+    skills = get_skills()
 
-            except Exception as error:
+    if skills.empty:
 
-                st.error(
-                    f"Unable to update skill status: {error}"
-                )
+        st.warning("Add skills before updating weekly progress.")
 
-else:
+    else:
 
-    st.info("No skills have been created yet.")
+        skill_options = {
+            f"{row['skill_name']} - {row['department_name']} - {row['batch']}":
+            row["id"]
+            for _, row in skills.iterrows()
+        }
 
-# --------------------------------------------------
-# FOOTER
-# --------------------------------------------------
+        selected_skill = st.selectbox(
+            "Select Skill Assignment",
+            list(skill_options.keys())
+        )
 
-st.divider()
+        skill_id = skill_options[selected_skill]
 
-st.caption("Campus SkillTrack | Skill Administration")
+        with st.form("weekly_update_form"):
+
+            week_start = st.date_input(
+                "Week Starting"
+            )
+
+            target = st.number_input(
+                "Target Sessions",
+                min_value=0,
+                value=3
+            )
+
+            completed = st.number_input(
+                "Completed Sessions",
+                min_value=0,
+                value=0
+            )
+
+            status = st.selectbox(
+                "Status",
+                [
+                    "Not Started",
+                    "In Progress",
+                    "Complete",
+                    "Incomplete",
+                    "Redo"
+                ]
+            )
+
+            remarks = st.text_area("Mentor Remarks")
+
+            save = st.form_submit_button(
+                "Save Weekly Update"
+            )
+
+            if save:
+
+                if completed > target:
+                    st.error("Completed sessions cannot exceed target.")
+                else:
+
+                    add_weekly_update((
+                        skill_id,
+                        str(week_start),
+                        target,
+                        completed,
+                        status,
+                        remarks
+                    ))
+
+                    st.success("Weekly progress saved!")
+                    st.rerun()

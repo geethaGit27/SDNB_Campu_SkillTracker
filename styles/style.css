@@ -1,0 +1,88 @@
+
+/* CAMPUS SKILLTRACK - NAVY BLUE THEME */
+
+.stApp {
+    background: #F4F6F9 !important;
+}
+
+/* LEFT SIDEBAR */
+[data-testid="stSidebar"] {
+    background-color: #142D4E !important;
+}
+
+[data-testid="stSidebar"] > div {
+    background-color: #142D4E !important;
+}
+
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] span,
+[data-testid="stSidebar"] label {
+    color: #FFFFFF !important;
+}
+
+/* SIDEBAR BRANDING */
+[data-testid="stSidebar"] h2 {
+    color: #FFFFFF !important;
+}
+
+/* NAVIGATION LINKS */
+[data-testid="stSidebarNav"] a {
+    color: #FFFFFF !important;
+    border-radius: 8px;
+    margin-bottom: 4px;
+}
+
+[data-testid="stSidebarNav"] a[aria-current="page"] {
+    background-color: #294F78 !important;
+    color: #FFFFFF !important;
+}
+
+[data-testid="stSidebarNav"] a:hover {
+    background-color: #294F78 !important;
+}
+
+/* PAGE HEADINGS */
+h1, h2, h3 {
+    color: #142D4E !important;
+    font-weight: 700 !important;
+}
+
+/* METRIC CARDS */
+[data-testid="stMetric"] {
+    background: #FFFFFF !important;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #E2E8F0;
+}
+
+/* BUTTONS */
+.stButton > button {
+    background-color: #1F4E79 !important;
+    color: #FFFFFF !important;
+    border: none !important;
+    border-radius: 8px !important;
+    font-weight: 600;
+}
+
+.stButton > button:hover {
+    background-color: #142D4E !important;
+}
+
+/* INPUT FIELDS */
+.stTextInput input,
+.stNumberInput input,
+.stDateInput input,
+.stTextArea textarea {
+    border-radius: 7px !important;
+}
+
+/* DATA TABLES */
+[data-testid="stDataFrame"] {
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+}
+
+/* DIVIDERS */
+hr {
+    border-color: #DCE4ED !important;
+}

@@ -1,263 +1,184 @@
 
 import streamlit as st
+from pathlib import Path
 
-from database import (
-    initialize_database,
-    user_count,
-    create_user,
-    authenticate_user
-)
-
-# --------------------------------------------------
+# ==================================================
 # PAGE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 st.set_page_config(
     page_title="Campus SkillTrack",
     page_icon="🎓",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
-from ui import apply_theme, show_branding
-
-apply_theme()
-show_branding()
+# ==========================================
+# LOAD EXTERNAL CSS
+# ==========================================
 
 from pathlib import Path
-import streamlit as st
 
-# Load custom CSS
-def load_custom_css():
-    css_path = Path(__file__).parent / "style.css"
+CSS_PATH = Path(__file__).resolve().parent / "styles" / "style.css"
 
-    if css_path.exists():
-        with open(css_path, "r", encoding="utf-8") as file:
-            st.markdown(
-                f"<style>{file.read()}</style>",
-                unsafe_allow_html=True
+if CSS_PATH.exists():
+    css = CSS_PATH.read_text(encoding="utf-8")
+    st.markdown(
+        f"<style>{css}</style>",
+        unsafe_allow_html=True
+    )
+else:
+    st.error(f"CSS file not found: {CSS_PATH}")
+
+# ==================================================
+# PROJECT PATHS
+# ==================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+PAGES_DIR = BASE_DIR / "pages"
+
+# ==================================================
+# SIDEBAR BRANDING
+# ==================================================
+
+st.sidebar.markdown("""
+<div style="padding: 12px 5px 15px 5px;">
+    <h2 style="
+        font-size: 21px;
+        font-weight: 700;
+        margin: 0;
+        line-height: 1.4;
+    ">
+        🎓 Campus SkillTrack
+    </h2>
+    <p style="
+        font-size: 12px;
+        color: #9CA3AF;
+        margin-top: 7px;
+        line-height: 1.5;
+    ">
+        FACEPrep Campus<br>
+        SDNB Vaishnav College
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+st.sidebar.divider()
+
+# ==================================================
+# NAVIGATION PAGES
+# ==================================================
+
+PAGES = {
+    "dashboard": {
+        "title": "Dashboard",
+        "icon": "🏠",
+        "file": "dashboard.py"
+    },
+
+    "department_management": {
+        "title": "Department Management",
+        "icon": "🏢",
+        "file": "department_management.py"
+    },
+
+    "student_management": {
+        "title": "Student Management",
+        "icon": "🎓",
+        "file": "student_management.py"
+    },
+
+    "skills": {
+        "title": "Skill Management",
+        "icon": "📚",
+        "file": "skills.py"
+    },
+
+    "mentor_tracking": {
+        "title": "Mentor Tracking",
+        "icon": "👩‍🏫",
+        "file": "mentor_tracking.py"
+    },
+
+    "marks_entry": {
+        "title": "Marks Entry",
+        "icon": "📝",
+        "file": "marks_entry.py"
+    },
+
+    "classroom_observation": {
+        "title": "Classroom Observation",
+        "icon": "👀",
+        "file": "classroom_observation.py"
+    },
+
+    "weekly_reports": {
+        "title": "Weekly Reports",
+        "icon": "📊",
+        "file": "weekly_reports.py"
+    },
+
+    "excel_import": {
+        "title": "Excel Import",
+        "icon": "📥",
+        "file": "excel_import.py"
+    }
+}
+
+# ==================================================
+# CREATE NAVIGATION
+# ==================================================
+
+navigation_pages = []
+missing_pages = []
+
+for page_key, page_info in PAGES.items():
+
+    page_path = PAGES_DIR / page_info["file"]
+
+    if page_path.is_file():
+
+        navigation_pages.append(
+            st.Page(
+                str(page_path),
+                title=page_info["title"],
+                icon=page_info["icon"],
+                default=(page_key == "dashboard")
             )
+        )
 
-load_custom_css()
+    else:
+        missing_pages.append(page_info["file"])
 
+# ==================================================
+# VALIDATE PAGES
+# ==================================================
 
-# Initialize database
-initialize_database()
-from database import initialize_skill_tables
+if not navigation_pages:
+    st.error("No page files found. Please check your pages folder.")
+    st.stop()
 
-initialize_skill_tables()
-from database import upgrade_skills_table
-
-upgrade_skills_table()
-from database import upgrade_student_table
-upgrade_student_table()
-
-# Session state
-if "user" not in st.session_state:
-    st.session_state.user = None
-
-
-# --------------------------------------------------
-# APPLICATION HEADER
-# --------------------------------------------------
-
-def show_header():
-    st.title("🎓 Campus SkillTrack")
-    st.caption("College Skill Development & Performance Monitoring System")
-    st.divider()
-
-
-# --------------------------------------------------
-# FIRST-TIME ADMIN SETUP
-# --------------------------------------------------
-
-def first_admin_setup():
-
-    st.title("🎓 Campus SkillTrack")
-    st.subheader("Initial Administrator Setup")
-
-    st.info(
-        "Welcome! Create your first Admin account. "
-        "This setup will appear only when the database has no users."
+if missing_pages:
+    st.sidebar.warning(
+        "Some page files are missing:\n\n" +
+        "\n".join(missing_pages)
     )
 
-    with st.form("admin_setup_form"):
+# ==================================================
+# SIDEBAR FOOTER
+# ==================================================
 
-        full_name = st.text_input("Admin Full Name")
+st.sidebar.divider()
 
-        username = st.text_input(
-            "Admin Username",
-            placeholder="Example: campusadmin"
-        )
+st.sidebar.caption("Skill Development & Placement Monitoring")
+st.sidebar.caption("© 2026 FACEPrep Campus")
 
-        password = st.text_input(
-            "Create Password",
-            type="password"
-        )
+# ==================================================
+# RUN NAVIGATION
+# ==================================================
 
-        confirm_password = st.text_input(
-            "Confirm Password",
-            type="password"
-        )
+pg = st.navigation(
+    navigation_pages,
+    position="sidebar"
+)
 
-        submitted = st.form_submit_button(
-            "Create Admin Account",
-            use_container_width=True
-        )
-
-        if submitted:
-
-            if not full_name.strip() or not username.strip():
-                st.error("Please enter your name and username.")
-
-            elif len(password) < 8:
-                st.error("Password must contain at least 8 characters.")
-
-            elif password != confirm_password:
-                st.error("Passwords do not match.")
-
-            else:
-                try:
-                    create_user(
-                        full_name=full_name,
-                        username=username,
-                        password=password,
-                        role="Admin"
-                    )
-
-                    st.success(
-                        "Admin account created successfully! "
-                        "You can now log in."
-                    )
-
-                    st.rerun()
-
-                except Exception as error:
-                    st.error(f"Could not create account: {error}")
-
-
-# --------------------------------------------------
-# LOGIN PAGE
-# --------------------------------------------------
-
-def login_page():
-
-    show_header()
-
-    left, center, right = st.columns([1, 1.2, 1])
-
-    with center:
-
-        st.subheader("Login to your account")
-
-        with st.form("login_form"):
-
-            username = st.text_input("Username")
-
-            password = st.text_input(
-                "Password",
-                type="password"
-            )
-
-            submitted = st.form_submit_button(
-                "Login",
-                use_container_width=True
-            )
-
-            if submitted:
-
-                user = authenticate_user(username, password)
-
-                if user:
-                    st.session_state.user = user
-                    st.rerun()
-                else:
-                    st.error(
-                        "Invalid username or password, "
-                        "or your account is inactive."
-                    )
-
-
-# --------------------------------------------------
-# HOME PAGE AFTER LOGIN
-# --------------------------------------------------
-
-def home_page():
-
-    user = st.session_state.user
-
-    show_header()
-
-    st.sidebar.title("Campus SkillTrack")
-
-    st.sidebar.write(f"Welcome, **{user['full_name']}**")
-
-    st.sidebar.write(f"Role: {user['role']}")
-
-    st.sidebar.divider()
-
-    if st.sidebar.button("Logout", use_container_width=True):
-        st.session_state.user = None
-        st.rerun()
-
-    st.title(f"Welcome, {user['full_name']}")
-
-    if user["role"] == "Admin":
-
-        st.success("Administrator access")
-
-        st.write(
-            "You have access to all departments, staff, "
-            "skills, students, assessments and reports."
-        )
-
-        st.subheader("Admin Workspace")
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric("Departments", "0")
-        col2.metric("Staff Members", "0")
-        col3.metric("Skills", "0")
-
-        st.info(
-            "Department management and staff creation "
-            "will be added in Phase 2."
-        )
-
-    elif user["role"] == "Staff":
-
-        st.success("Staff access")
-
-        st.write(
-            "You will be able to manage your assigned skills, "
-            "student lists, assessments and marks."
-        )
-
-        st.info(
-            "Staff skill management will be enabled in the next phase."
-        )
-
-    elif user["role"] == "Management":
-
-        st.success("Management access")
-
-        st.write(
-            "You will be able to view consolidated department "
-            "performance and reports."
-        )
-
-        st.info(
-            "Management dashboards will be enabled in a later phase."
-        )
-
-
-# --------------------------------------------------
-# MAIN APPLICATION
-# --------------------------------------------------
-
-if user_count() == 0:
-    first_admin_setup()
-
-elif st.session_state.user is None:
-    login_page()
-
-else:
-    home_page()
+pg.run()

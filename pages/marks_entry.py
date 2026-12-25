@@ -1,490 +1,469 @@
 
 import streamlit as st
+import sqlite3
 import pandas as pd
-from io import BytesIO
+from pathlib import Path
+from datetime import date
 
-# =====================================================
-# PAGE CONFIGURATION
-# =====================================================
+st.title("📊 Marks Entry")
+st.caption("Student Assessment and Performance Management")
 
-st.set_page_config(
-    page_title="Marks Entry | Campus SkillTrack",
-    page_icon="📊",
-    layout="wide"
-)
+# DATABASE
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
 
-# =====================================================
-# SESSION STATE INITIALIZATION
-# =====================================================
-
-COLUMNS = [
-    "Register Number",
-    "Student Name",
-    "Student ID",
-    "Status",
-    "Marks",
-    "Remarks"
-]
-
-if "marks_data" not in st.session_state:
-    st.session_state["marks_data"] = pd.DataFrame(columns=COLUMNS)
-
-if "marks_table_key" not in st.session_state:
-    st.session_state["marks_table_key"] = 0
-
-if "marks_assessment" not in st.session_state:
-    st.session_state["marks_assessment"] = ""
-
-if "marks_saved" not in st.session_state:
-    st.session_state["marks_saved"] = False
+DB_PATH = DATA_DIR / "campus_tracker.db"
 
 
-# =====================================================
-# HELPER FUNCTIONS
-# =====================================================
+def get_connection():
+    return sqlite3.connect(DB_PATH)
 
-def prepare_student_data(df):
 
-    df = df.copy()
+# INITIALIZE TABLE
+def initialize_marks_table():
 
-    df.columns = df.columns.astype(str).str.strip()
+    conn = get_connection()
 
-    rename_map = {
-        "Register No": "Register Number",
-        "Reg No": "Register Number",
-        "Reg Number": "Register Number",
-        "Name": "Student Name",
-        "Student": "Student Name",
-        "ID": "Student ID"
-    }
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS marks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER NOT NULL,
+            assessment_name TEXT NOT NULL,
+            subject TEXT,
+            assessment_date TEXT,
+            maximum_marks REAL DEFAULT 100,
+            marks_obtained REAL,
+            remarks TEXT,
+            UNIQUE(student_id, assessment_name, subject)
+        )
+    """)
 
-    df.rename(columns=rename_map, inplace=True)
+    conn.commit()
+    conn.close()
 
-    for col in COLUMNS:
-        if col not in df.columns:
-            df[col] = ""
 
-    df = df[COLUMNS].copy()
+initialize_marks_table()
 
-    for col in [
-        "Register Number",
-        "Student Name",
-        "Student ID",
-        "Status",
-        "Remarks"
-    ]:
-        df[col] = df[col].fillna("").astype(str)
 
-    df["Status"] = df["Status"].replace(
-        "", "Not Started"
-    )
+# FETCH DEPARTMENTS
+def get_departments():
 
-    df["Marks"] = pd.to_numeric(
-        df["Marks"], errors="coerce"
-    )
+    conn = get_connection()
 
+    df = pd.read_sql_query("""
+        SELECT id, department_name
+        FROM departments
+        WHERE status='Active'
+        ORDER BY department_name
+    """, conn)
+
+    conn.close()
     return df
 
 
-def validate_marks(df):
+# FETCH STUDENTS
+def get_students(department_id, batch):
 
-    errors = []
+    conn = get_connection()
 
-    if df["Student Name"].astype(str).str.strip().eq("").any():
-        errors.append("Student name cannot be empty.")
+    df = pd.read_sql_query("""
+        SELECT
+            id,
+            register_number,
+            student_name,
+            batch
+        FROM students
+        WHERE department_id=?
+        AND batch=?
+        AND status='Active'
+        ORDER BY student_name
+    """, conn, params=(department_id, batch))
 
-    if df["Register Number"].astype(str).str.strip().eq("").any():
-        errors.append("Register number cannot be empty.")
-
-    if df["Register Number"].duplicated().any():
-        errors.append("Duplicate register numbers found.")
-
-    if (df["Marks"].dropna() < 0).any():
-        errors.append("Marks cannot be negative.")
-
-    return errors
+    conn.close()
+    return df
 
 
-def create_excel(df):
+# SAVE MARKS
+def save_marks(student_id, assessment, subject,
+               assessment_date, maximum, marks, remarks):
 
-    output = BytesIO()
+    conn = get_connection()
 
-    with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        df.to_excel(
-            writer,
-            index=False,
-            sheet_name="Marks"
+    conn.execute("""
+        INSERT INTO marks (
+            student_id,
+            assessment_name,
+            subject,
+            assessment_date,
+            maximum_marks,
+            marks_obtained,
+            remarks
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+
+        ON CONFLICT(student_id, assessment_name, subject)
+        DO UPDATE SET
+            assessment_date=excluded.assessment_date,
+            maximum_marks=excluded.maximum_marks,
+            marks_obtained=excluded.marks_obtained,
+            remarks=excluded.remarks
+    """, (
+        student_id,
+        assessment,
+        subject,
+        assessment_date,
+        maximum,
+        marks,
+        remarks
+    ))
+
+    conn.commit()
+    conn.close()
+
+
+# FETCH EXISTING MARKS
+def get_existing_marks(assessment, subject):
+
+    conn = get_connection()
+
+    df = pd.read_sql_query("""
+        SELECT student_id, marks_obtained, remarks
+        FROM marks
+        WHERE assessment_name=? AND subject=?
+    """, conn, params=(assessment, subject))
+
+    conn.close()
+    return df
+
+
+# TABS
+tab1, tab2, tab3 = st.tabs([
+    "✍️ Manual Marks Entry",
+    "📤 Excel Upload",
+    "📈 Marks Report"
+])
+
+
+# TAB 1 - MANUAL ENTRY
+with tab1:
+
+    st.subheader("Manual Marks Entry")
+
+    departments = get_departments()
+
+    if departments.empty:
+
+        st.warning("Please add departments first.")
+
+    else:
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            department = st.selectbox(
+                "Department",
+                departments["department_name"].tolist()
+            )
+
+            batch = st.selectbox(
+                "Batch",
+                ["2024-2027", "2025-2028", "2026-2029"]
+            )
+
+            assessment = st.text_input(
+                "Assessment Name",
+                "CAT I"
+            )
+
+        with col2:
+
+            subject = st.text_input(
+                "Subject / Skill",
+                "Advanced Aptitude"
+            )
+
+            assessment_date = st.date_input(
+                "Assessment Date",
+                date.today()
+            )
+
+            maximum = st.number_input(
+                "Maximum Marks",
+                min_value=1.0,
+                value=100.0
+            )
+
+        department_id = int(
+            departments.loc[
+                departments["department_name"] == department,
+                "id"
+            ].iloc[0]
         )
 
-    output.seek(0)
+        students = get_students(department_id, batch)
 
-    return output
+        if students.empty:
 
-
-# =====================================================
-# PAGE HEADER
-# =====================================================
-
-st.title("📊 Student Marks Entry")
-
-st.caption("Campus SkillTrack | Academic Assessment Management")
-
-st.divider()
-
-
-# =====================================================
-# 1. ASSESSMENT DETAILS
-# =====================================================
-
-st.subheader("1. Assessment Details")
-
-col1, col2, col3 = st.columns(3)
-
-with col1:
-
-    department = st.selectbox(
-        "Department",
-        [
-            "B.Sc CS with AI",
-            "B.Sc DS and AI",
-            "B.Com Fintech and AI",
-            "BBA Digital Marketing and Business Analytics",
-            "BBA Fashion Management",
-            "BBA Airport and Airline Management",
-            "B.Sc Cloud Computing",
-            "B.Com Banking and Fintech"
-        ]
-    )
-
-with col2:
-
-    year = st.selectbox(
-        "Year",
-        ["I Year", "II Year", "III Year"]
-    )
-
-with col3:
-
-    assessment_name = st.text_input(
-        "Assessment Name",
-        placeholder="Example: CAT 1 / Aptitude Test 1"
-    )
-
-
-# =====================================================
-# 2. UPLOAD STUDENT LIST
-# =====================================================
-
-st.divider()
-
-st.subheader("2. Upload Student List")
-
-st.write(
-    "Upload the Excel or CSV file containing student details."
-)
-
-uploaded_file = st.file_uploader(
-    "Choose Student Excel / CSV File",
-    type=["xlsx", "xls", "csv"],
-    key="student_upload"
-)
-
-if uploaded_file is not None:
-
-    try:
-
-        if uploaded_file.name.endswith(".csv"):
-
-            uploaded_df = pd.read_csv(
-                uploaded_file,
-                dtype=str
-            )
+            st.info("No active students found for this department and batch.")
 
         else:
 
-            uploaded_df = pd.read_excel(
-                uploaded_file,
-                dtype=str
+            existing = get_existing_marks(assessment, subject)
+
+            existing_map = existing.set_index(
+                "student_id"
+            ).to_dict("index") if not existing.empty else {}
+
+            marks_data = students.copy()
+
+            marks_data["Marks"] = marks_data["id"].apply(
+                lambda sid: existing_map.get(sid, {}).get(
+                    "marks_obtained", 0.0
+                )
             )
 
-        student_df = prepare_student_data(uploaded_df)
-
-        if student_df.empty:
-
-            st.warning("The uploaded file contains no student records.")
-
-        elif student_df["Student Name"].astype(str).str.strip().eq("").any():
-
-            st.error("Some student names are missing. Please correct the Excel file.")
-
-        elif student_df["Register Number"].astype(str).str.strip().eq("").any():
-
-            st.error("Some register numbers are missing.")
-
-        elif student_df["Register Number"].duplicated().any():
-
-            st.error("Duplicate register numbers found in the uploaded file.")
-
-        else:
-
-            # Preserve previous marks when the same student list is uploaded
-            old_data = st.session_state["marks_data"]
-
-            if not old_data.empty:
-
-                old_data = old_data.set_index("Register Number")
-
-                for index, row in student_df.iterrows():
-
-                    reg_no = row["Register Number"]
-
-                    if reg_no in old_data.index:
-
-                        for field in ["Status", "Marks", "Remarks"]:
-
-                            student_df.at[index, field] = old_data.at[
-                                reg_no, field
-                            ]
-
-            st.session_state["marks_data"] = student_df
-
-            st.session_state["marks_table_key"] += 1
-
-            st.session_state["marks_saved"] = False
-
-            st.success(
-                f"{len(student_df)} students loaded successfully!"
+            marks_data["Remarks"] = marks_data["id"].apply(
+                lambda sid: existing_map.get(sid, {}).get(
+                    "remarks", ""
+                ) or ""
             )
 
-    except Exception as e:
+            st.write("Enter marks for all students below.")
 
-        st.error(f"Error reading uploaded file: {e}")
-
-
-# =====================================================
-# 3. STUDENT-WISE MARKS ENTRY TABLE
-# =====================================================
-
-st.divider()
-
-st.subheader("3. Student-wise Marks Entry")
-
-if not st.session_state["marks_data"].empty:
-
-    st.info(
-        f"Total Students: {len(st.session_state['marks_data'])}"
-    )
-
-    st.write(
-        "Enter marks, select status and add remarks directly in the table."
-    )
-
-    edited_df = st.data_editor(
-
-        st.session_state["marks_data"],
-
-        use_container_width=True,
-
-        hide_index=True,
-
-        num_rows="fixed",
-
-        key=f"student_marks_table_{st.session_state['marks_table_key']}",
-
-        disabled=[
-            "Register Number",
-            "Student Name",
-            "Student ID"
-        ],
-
-        column_config={
-
-            "Register Number": st.column_config.TextColumn(
-                "Register Number",
-                width="medium"
-            ),
-
-            "Student Name": st.column_config.TextColumn(
-                "Student Name",
-                width="large"
-            ),
-
-            "Student ID": st.column_config.TextColumn(
-                "Student ID",
-                width="medium"
-            ),
-
-            "Status": st.column_config.SelectboxColumn(
-                "Status",
-                options=[
-                    "Not Started",
-                    "Completed",
-                    "Absent",
-                    "Redo"
+            edited_df = st.data_editor(
+                marks_data[
+                    [
+                        "id",
+                        "register_number",
+                        "student_name",
+                        "Marks",
+                        "Remarks"
+                    ]
                 ],
-                required=True
-            ),
-
-            "Marks": st.column_config.NumberColumn(
-                "Marks",
-                min_value=0,
-                step=1,
-                format="%.2f"
-            ),
-
-            "Remarks": st.column_config.TextColumn(
-                "Remarks",
-                width="large"
+                hide_index=True,
+                use_container_width=True,
+                disabled=[
+                    "id",
+                    "register_number",
+                    "student_name"
+                ],
+                column_config={
+                    "Marks": st.column_config.NumberColumn(
+                        "Marks Obtained",
+                        min_value=0,
+                        max_value=maximum,
+                        step=0.5
+                    ),
+                    "Remarks": st.column_config.TextColumn(
+                        "Remarks"
+                    )
+                },
+                key="marks_editor"
             )
-        }
+
+            if st.button(
+                "💾 Save All Marks",
+                use_container_width=True
+            ):
+
+                if not assessment.strip() or not subject.strip():
+
+                    st.error("Enter assessment and subject.")
+
+                elif (
+                    edited_df["Marks"].isna().any()
+                    or (edited_df["Marks"] < 0).any()
+                    or (edited_df["Marks"] > maximum).any()
+                ):
+
+                    st.error(
+                        "Please enter valid marks for all students."
+                    )
+
+                else:
+
+                    for _, row in edited_df.iterrows():
+
+                        save_marks(
+                            int(row["id"]),
+                            assessment.strip(),
+                            subject.strip(),
+                            str(assessment_date),
+                            maximum,
+                            float(row["Marks"]),
+                            str(row["Remarks"])
+                        )
+
+                    st.success("All student marks saved successfully!")
+                    st.rerun()
+
+
+# TAB 2 - EXCEL UPLOAD
+with tab2:
+
+    st.subheader("Bulk Marks Upload")
+
+    st.write("Excel file must contain these columns:")
+
+    st.code(
+        "register_number, marks_obtained, remarks"
     )
 
-    st.session_state["marks_data"] = edited_df.copy()
+    assessment_excel = st.text_input(
+        "Assessment Name",
+        "CAT I",
+        key="excel_assessment"
+    )
 
-    # =================================================
-    # 4. SAVE MARKS
-    # =================================================
+    subject_excel = st.text_input(
+        "Subject",
+        "Advanced Aptitude",
+        key="excel_subject"
+    )
 
-    st.divider()
+    date_excel = st.date_input(
+        "Assessment Date",
+        date.today(),
+        key="excel_date"
+    )
 
-    col1, col2 = st.columns(2)
+    max_excel = st.number_input(
+        "Maximum Marks",
+        min_value=1.0,
+        value=100.0,
+        key="excel_max"
+    )
 
-    with col1:
+    excel_file = st.file_uploader(
+        "Upload Marks Excel",
+        type=["xlsx"],
+        key="marks_upload"
+    )
 
-        if st.button(
-            "💾 Save Marks",
-            type="primary",
-            use_container_width=True
-        ):
+    if excel_file:
 
-            errors = validate_marks(edited_df)
+        excel_df = pd.read_excel(excel_file)
 
-            if errors:
+        st.write("Excel Preview")
+        st.dataframe(excel_df, use_container_width=True)
 
-                for error in errors:
-                    st.error(error)
+        if st.button("Import Marks"):
+
+            required = [
+                "register_number",
+                "marks_obtained"
+            ]
+
+            missing = [
+                col for col in required
+                if col not in excel_df.columns
+            ]
+
+            if missing:
+
+                st.error(f"Missing columns: {missing}")
 
             else:
 
-                st.session_state["marks_data"] = edited_df.copy()
+                conn = get_connection()
 
-                st.session_state["marks_saved"] = True
+                student_df = pd.read_sql_query("""
+                    SELECT id, register_number
+                    FROM students
+                """, conn)
 
-                st.success(
-                    "Marks saved successfully in the current session!"
+                conn.close()
+
+                student_map = dict(
+                    zip(
+                        student_df["register_number"].astype(str),
+                        student_df["id"]
+                    )
                 )
 
-    with col2:
+                success = 0
+                failed = 0
 
-        if st.button(
-            "🔄 Reset Marks",
-            use_container_width=True
-        ):
+                for _, row in excel_df.iterrows():
 
-            st.session_state["marks_data"]["Marks"] = None
+                    reg_no = str(row["register_number"]).strip()
 
-            st.session_state["marks_data"]["Status"] = "Not Started"
+                    student_id = student_map.get(reg_no)
 
-            st.session_state["marks_data"]["Remarks"] = ""
+                    try:
+                        mark = float(row["marks_obtained"])
 
-            st.session_state["marks_table_key"] += 1
+                        if (
+                            student_id is None
+                            or not 0 <= mark <= max_excel
+                        ):
+                            failed += 1
+                            continue
 
-            st.session_state["marks_saved"] = False
+                        save_marks(
+                            int(student_id),
+                            assessment_excel,
+                            subject_excel,
+                            str(date_excel),
+                            max_excel,
+                            mark,
+                            str(row.get("remarks", ""))
+                        )
 
-            st.rerun()
+                        success += 1
 
+                    except (ValueError, TypeError):
+                        failed += 1
 
-    # =================================================
-    # 5. MARKS SUMMARY
-    # =================================================
-
-    st.divider()
-
-    st.subheader("4. Marks Summary")
-
-    current_df = st.session_state["marks_data"]
-
-    total_students = len(current_df)
-
-    marks_entered = current_df["Marks"].notna().sum()
-
-    completed = (
-        current_df["Status"] == "Completed"
-    ).sum()
-
-    absent = (
-        current_df["Status"] == "Absent"
-    ).sum()
-
-    redo = (
-        current_df["Status"] == "Redo"
-    ).sum()
-
-    pending = total_students - marks_entered
-
-    c1, c2, c3, c4, c5 = st.columns(5)
-
-    c1.metric("Total Students", total_students)
-
-    c2.metric("Marks Entered", int(marks_entered))
-
-    c3.metric("Completed", int(completed))
-
-    c4.metric("Absent", int(absent))
-
-    c5.metric("Pending Marks", int(pending))
-
-    st.metric("Students for Redo", int(redo))
+                st.success(f"Imported: {success}")
+                st.warning(f"Skipped: {failed}")
 
 
-    # =================================================
-    # 6. EXPORT MARKS
-    # =================================================
+# TAB 3 - REPORT
+with tab3:
 
-    st.divider()
+    st.subheader("Student Marks Report")
 
-    st.subheader("5. Export Marks")
+    conn = get_connection()
 
-    excel_file = create_excel(
-        st.session_state["marks_data"]
-    )
+    report = pd.read_sql_query("""
+        SELECT
+            s.register_number,
+            s.student_name,
+            d.department_name,
+            s.batch,
+            m.assessment_name,
+            m.subject,
+            m.maximum_marks,
+            m.marks_obtained,
+            m.remarks
+        FROM marks m
+        JOIN students s ON m.student_id=s.id
+        LEFT JOIN departments d ON s.department_id=d.id
+        ORDER BY s.student_name
+    """, conn)
 
-    st.download_button(
+    conn.close()
 
-        "📥 Download Excel",
+    if not report.empty:
 
-        data=excel_file,
+        st.metric("Total Mark Records", len(report))
 
-        file_name="Campus_SkillTrack_Marks.xlsx",
+        st.dataframe(
+            report,
+            use_container_width=True,
+            hide_index=True
+        )
 
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        st.download_button(
+            "Download Marks Report",
+            report.to_csv(index=False).encode("utf-8"),
+            "student_marks_report.csv",
+            "text/csv"
+        )
 
-        use_container_width=True
-    )
+    else:
 
-    csv_file = st.session_state["marks_data"].to_csv(
-        index=False
-    ).encode("utf-8-sig")
-
-    st.download_button(
-
-        "📥 Download CSV",
-
-        data=csv_file,
-
-        file_name="Campus_SkillTrack_Marks.csv",
-
-        mime="text/csv",
-
-        use_container_width=True
-    )
-
-else:
-
-    st.warning(
-        "Please upload the student master Excel file to display the student-wise marks table."
-    )
-
-    st.write(
-        "Required Excel columns: Register Number, Student Name, Student ID."
-    )
+        st.info("No marks records available yet.")
