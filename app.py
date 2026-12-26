@@ -35,25 +35,41 @@ if css_file.exists():
             unsafe_allow_html=True
         )
 
+
 # --------------------------------------------------
 # SUPABASE SETTINGS
 # --------------------------------------------------
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+from dotenv import load_dotenv
 
+load_dotenv(BASE_DIR / ".env")
+
+SUPABASE_URL = ""
+SUPABASE_KEY = ""
+
+# First try Streamlit Cloud Secrets
 try:
-    SUPABASE_URL = st.secrets["SUPABASE_URL"].strip()
-    SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
+    SUPABASE_URL = st.secrets["SUPABASE_URL"]
+    SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
 except Exception:
     pass
 
+# Fall back to local .env
+if not SUPABASE_URL:
+    SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 
-def create_supabase_client():
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        return None
+if not SUPABASE_KEY:
+    SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
 
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
+SUPABASE_URL = SUPABASE_URL.strip().rstrip("/")
+SUPABASE_KEY = SUPABASE_KEY.strip()
+
+# Check credentials without displaying their values
+if not SUPABASE_URL or not SUPABASE_KEY:
+    st.error("Supabase credentials are missing.")
+    st.write("URL detected:", bool(SUPABASE_URL))
+    st.write("Key detected:", bool(SUPABASE_KEY))
+
 
 
 # --------------------------------------------------
