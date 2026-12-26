@@ -1,278 +1,273 @@
 
-/* =========================================
-   SKILL DEVELOPMENT TRACKER
-   PROFESSIONAL NAVY BLUE THEME
-========================================= */
+/* -----------------------------------------
+   GENERAL
+----------------------------------------- */
 
 .stApp {
     background: #F4F6FA;
+    font-family: "Segoe UI", sans-serif;
 }
 
-/* MAIN CONTENT */
-
-.block-container {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-    max-width: 1450px;
+#MainMenu {
+    visibility: hidden;
 }
 
-/* LOGIN BRAND */
-
-.login-brand {
-    text-align: center;
-    padding: 35px 15px 20px;
-    margin: 0 auto 20px;
+footer {
+    visibility: hidden;
 }
 
-.login-icon {
-    font-size: 42px;
-    margin-bottom: 10px;
+header[data-testid="stHeader"] {
+    background: transparent;
 }
 
-.login-brand h1 {
-    color: #142D4E;
-    font-size: 32px;
+/* -----------------------------------------
+   LOGIN PAGE LAYOUT
+----------------------------------------- */
+
+.login-wrapper {
+    min-height: 85vh;
+    display: flex;
+    align-items: center;
+}
+
+.brand-panel {
+    min-height: 590px;
+    padding: 55px 45px;
+    background: linear-gradient(
+        140deg,
+        #102746 0%,
+        #173E68 60%,
+        #20527C 100%
+    );
+    border-radius: 22px;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-shadow: 0 15px 40px rgba(15, 35, 60, 0.15);
+}
+
+.brand-top {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #FFFFFF;
+    margin-bottom: 22px;
+}
+
+.brand-cross {
+    color: #D9B45B;
+    padding: 0 8px;
+}
+
+.brand-line {
+    width: 65px;
+    height: 4px;
+    background: #D9B45B;
+    margin-bottom: 35px;
+    border-radius: 5px;
+}
+
+.brand-heading {
+    font-size: clamp(36px, 4vw, 55px);
+    line-height: 1.13;
     font-weight: 800;
     letter-spacing: 1px;
+    color: #FFFFFF;
+    margin-bottom: 25px;
+}
+
+.brand-subtitle {
+    font-size: 14px;
+    line-height: 1.8;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #E3C779;
+    margin-bottom: 28px;
+}
+
+.brand-description {
+    font-size: 16px;
+    line-height: 1.8;
+    color: #D8E2EE;
+    max-width: 440px;
+}
+
+.brand-footer {
+    margin-top: 55px;
+    font-size: 12px;
+    letter-spacing: 3px;
+    font-weight: 700;
+    color: #E3C779;
+}
+
+/* -----------------------------------------
+   LOGIN CARD
+----------------------------------------- */
+
+.login-card {
+    background: #FFFFFF;
+    padding: 38px 35px;
+    border-radius: 20px;
+    border: 1px solid #E8ECF2;
+    box-shadow: 0 15px 45px rgba(25, 45, 75, 0.10);
+    margin: 20px 5px;
+}
+
+.login-card-heading {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.login-card-heading h2 {
+    color: #17365D;
+    font-size: 29px;
+    font-weight: 800;
     margin-bottom: 8px;
 }
 
-.login-subtitle {
-    color: #64748B;
-    font-size: 12px;
+.login-card-heading p {
+    color: #7B8797;
+    font-size: 14px;
+}
+
+.login-card label {
+    color: #263B53;
+    font-weight: 600;
+}
+
+.login-card input {
+    border-radius: 9px;
+}
+
+.login-card button[kind="primaryFormSubmit"],
+.login-card button[type="submit"] {
+    background: #173E68;
+    color: white;
+    border-radius: 9px;
+    min-height: 45px;
     font-weight: 700;
-    letter-spacing: 2px;
+    border: none;
 }
 
-.login-divider {
-    width: 75px;
-    height: 4px;
-    background: #D6A84B;
-    border-radius: 5px;
-    margin: 20px auto;
+.login-card button[kind="primaryFormSubmit"]:hover,
+.login-card button[type="submit"]:hover {
+    background: #D0A94E;
+    color: #102746;
 }
 
-.college-name {
-    color: #475569;
-    font-size: 14px;
-    line-height: 1.8;
-}
-
-/* LOGIN HEADING */
-
-.login-heading {
+.login-note {
     text-align: center;
-    margin-top: 15px;
-    margin-bottom: 20px;
-}
-
-.login-heading h2 {
-    color: #142D4E;
-    font-size: 25px;
-    font-weight: 750;
-}
-
-.login-heading p {
-    color: #64748B;
-    font-size: 14px;
-}
-
-/* LOGIN FORM */
-
-div[data-testid="stForm"] {
-    background: #FFFFFF;
-    padding: 28px;
-    border: 1px solid #E2E8F0;
-    border-radius: 16px;
-    box-shadow: 0 8px 28px rgba(20, 45, 78, 0.08);
-}
-
-/* LOGIN FOOTER */
-
-.login-footer {
-    text-align: center;
-    color: #64748B;
+    color: #8993A1;
     font-size: 12px;
-    padding: 30px 10px;
+    margin-top: 25px;
+    line-height: 1.6;
 }
 
-/* SIDEBAR */
+/* -----------------------------------------
+   SIDEBAR
+----------------------------------------- */
 
-[data-testid="stSidebar"] {
+section[data-testid="stSidebar"] {
     background: #142D4E;
 }
 
-[data-testid="stSidebar"] > div {
-    background: #142D4E;
+section[data-testid="stSidebar"] * {
+    color: #FFFFFF;
 }
-
-/* SIDEBAR BRAND */
 
 .sidebar-brand {
-    padding: 15px 5px 20px;
-    text-align: left;
-}
-
-.sidebar-logo {
-    font-size: 32px;
-    margin-bottom: 10px;
+    padding: 15px 5px;
 }
 
 .sidebar-brand h2 {
-    color: #FFFFFF !important;
-    font-size: 19px;
-    line-height: 1.4;
+    color: #FFFFFF;
+    font-size: 27px;
     font-weight: 800;
+    margin-bottom: 0;
 }
 
 .sidebar-brand p {
-    color: #CBD5E1 !important;
-    font-size: 11px;
-    margin-bottom: 3px;
+    color: #D5B86B;
+    font-size: 12px;
+    letter-spacing: 1px;
 }
 
-/* SIDEBAR USER CARD */
-
-.user-card {
-    background: #1F4167;
-    border: 1px solid #365777;
+.user-profile {
+    padding: 15px;
+    background: rgba(255,255,255,0.09);
     border-radius: 10px;
-    padding: 13px;
-    margin: 8px 0;
+    margin: 10px 0;
 }
 
 .user-name {
-    color: #FFFFFF;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
-    overflow-wrap: anywhere;
+    color: #FFFFFF;
 }
 
 .user-role {
-    display: inline-block;
-    background: #D6A84B;
-    color: #142D4E;
     font-size: 11px;
-    font-weight: 800;
-    padding: 4px 12px;
-    border-radius: 20px;
-    margin-top: 8px;
+    color: #E4C879;
+    margin-top: 5px;
+    letter-spacing: 1px;
 }
 
-/* SIDEBAR TEXT */
+/* -----------------------------------------
+   BUTTONS
+----------------------------------------- */
 
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] span,
-[data-testid="stSidebar"] label {
+.stButton > button {
+    background: #173E68;
     color: #FFFFFF;
-}
-
-/* NAVIGATION */
-
-[data-testid="stSidebarNav"] a {
-    color: #FFFFFF !important;
     border-radius: 8px;
-    margin-bottom: 5px;
-    padding: 8px;
+    border: none;
+    font-weight: 600;
+    padding: 10px 18px;
 }
 
-[data-testid="stSidebarNav"] a[aria-current="page"] {
-    background: #294F78 !important;
-    color: #FFFFFF !important;
+.stButton > button:hover {
+    background: #D0A94E;
+    color: #102746;
+    border: none;
 }
 
-[data-testid="stSidebarNav"] a:hover {
-    background: #1F4167 !important;
-}
-
-/* PAGE HEADINGS */
+/* -----------------------------------------
+   CONTENT
+----------------------------------------- */
 
 h1, h2, h3 {
-    color: #142D4E;
-    font-weight: 750;
+    color: #17365D;
 }
 
-/* METRIC CARDS */
-
-[data-testid="stMetric"] {
+div[data-testid="stMetric"] {
     background: #FFFFFF;
+    border: 1px solid #E7EBF1;
     padding: 18px;
     border-radius: 12px;
-    border: 1px solid #E2E8F0;
-    box-shadow: 0 3px 10px rgba(20, 45, 78, 0.04);
+    box-shadow: 0 4px 12px rgba(20, 45, 78, 0.04);
 }
 
-/* BUTTONS */
-
-.stButton > button,
-.stFormSubmitButton > button {
-    background: #1F4E79;
-    color: #FFFFFF;
-    border: none;
-    border-radius: 8px;
-    min-height: 42px;
-    font-weight: 700;
-    transition: 0.2s ease;
-}
-
-.stButton > button:hover,
-.stFormSubmitButton > button:hover {
-    background: #142D4E;
-    color: #FFFFFF;
-    border: none;
-}
-
-/* INPUTS */
-
-.stTextInput input,
-.stNumberInput input,
-.stDateInput input,
-.stTextArea textarea {
-    border-radius: 8px;
-    border: 1px solid #CBD5E1;
-    min-height: 42px;
-}
-
-.stTextInput input:focus,
-.stNumberInput input:focus {
-    border-color: #1F4E79;
-    box-shadow: 0 0 0 1px #1F4E79;
-}
-
-/* SELECT BOX */
-
-.stSelectbox div[data-baseweb="select"] {
-    border-radius: 8px;
-}
-
-/* TABLES */
-
-[data-testid="stDataFrame"] {
-    border: 1px solid #E2E8F0;
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-/* DIVIDERS */
-
-hr {
-    border-color: #DCE4ED;
-}
-
-/* RESPONSIVE LOGIN HEADING */
+/* -----------------------------------------
+   RESPONSIVE
+----------------------------------------- */
 
 @media screen and (max-width: 768px) {
 
-    .login-brand h1 {
-        font-size: 23px;
+    .brand-panel {
+        min-height: 400px;
+        padding: 35px 25px;
     }
 
-    .login-subtitle {
-        font-size: 10px;
-        letter-spacing: 1px;
+    .brand-heading {
+        font-size: 36px;
     }
 
-    div[data-testid="stForm"] {
-        padding: 18px;
+    .login-card {
+        padding: 28px 20px;
+    }
+
+    .brand-footer {
+        margin-top: 30px;
     }
 }

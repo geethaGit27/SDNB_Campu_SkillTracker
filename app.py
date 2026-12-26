@@ -1,16 +1,19 @@
-import os
-import streamlit as st
 
-from dotenv import load_dotenv
+import os
 from pathlib import Path
+
+import streamlit as st
+from dotenv import load_dotenv
 from supabase import create_client
 
-load_dotenv()
+# --------------------------------------------------
+# CONFIGURATION
+# --------------------------------------------------
 
+BASE_DIR = Path(__file__).resolve().parent
+PAGES_DIR = BASE_DIR / "pages"
 
-# ==================================================
-# PAGE CONFIGURATION
-# ==================================================
+load_dotenv(BASE_DIR / ".env")
 
 st.set_page_config(
     page_title="Skill Development Tracker",
@@ -19,129 +22,124 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-BASE_DIR = Path(__file__).resolve().parent
-PAGES_DIR = BASE_DIR / "pages"
-CSS_PATH = BASE_DIR / "styles" / "style.css"
-
-# ==================================================
+# --------------------------------------------------
 # LOAD CSS
-# ==================================================
+# --------------------------------------------------
 
-if CSS_PATH.exists():
-    css = CSS_PATH.read_text(encoding="utf-8")
-    st.markdown(
-        f"<style>{css}</style>",
-        unsafe_allow_html=True
-    )
+css_file = BASE_DIR / "styles" / "style.css"
 
-# ==================================================
-# SUPABASE CONFIGURATION
-# ==================================================
+if css_file.exists():
+    with open(css_file, "r", encoding="utf-8") as file:
+        st.markdown(
+            f"<style>{file.read()}</style>",
+            unsafe_allow_html=True
+        )
 
-SUPABASE_URL = st.secrets.get(
-    "SUPABASE_URL",
-    os.getenv("SUPABASE_URL", "")
-)
+# --------------------------------------------------
+# SUPABASE SETTINGS
+# --------------------------------------------------
 
-SUPABASE_KEY = st.secrets.get(
-    "SUPABASE_KEY",
-    os.getenv("SUPABASE_KEY", "")
-)
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+
+try:
+    SUPABASE_URL = st.secrets["SUPABASE_URL"].strip()
+    SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
+except Exception:
+    pass
 
 
-def get_auth_client():
-
+def create_supabase_client():
     if not SUPABASE_URL or not SUPABASE_KEY:
-        st.error("Supabase credentials are missing.")
-        st.stop()
+        return None
 
     return create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
-# ==================================================
+# --------------------------------------------------
 # SESSION STATE
-# ==================================================
+# --------------------------------------------------
 
-defaults = {
-    "logged_in": False,
-    "access_token": None,
-    "refresh_token": None,
-    "user_profile": None
-}
-
-for key, value in defaults.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
-
-
-def clear_login():
-
+if "logged_in" not in st.session_state:
     st.session_state.logged_in = False
+
+if "access_token" not in st.session_state:
     st.session_state.access_token = None
+
+if "refresh_token" not in st.session_state:
     st.session_state.refresh_token = None
+
+if "user_profile" not in st.session_state:
     st.session_state.user_profile = None
 
 
-# ==================================================
-# ROLE DISPLAY
-# ==================================================
-
-def get_display_role(role):
-
-    role = str(role).lower()
-
-    if role == "admin":
-        return "Admin"
-
-    if role in ("management", "mentor"):
-        return "Staff"
-
-    return "Unknown"
-
-
-# ==================================================
+# --------------------------------------------------
 # LOGIN PAGE
-# ==================================================
+# --------------------------------------------------
 
 def login_page():
 
-    st.markdown(
-        """
-        <div class="login-brand">
-            <div class="login-icon">🎓</div>
+    st.markdown('<div class="login-wrapper">', unsafe_allow_html=True)
 
-            <h1>SKILL DEVELOPMENT TRACKER</h1>
-
-            <p class="login-subtitle">
-                CAMPUS SKILL DEVELOPMENT & MONITORING SYSTEM
-            </p>
-
-            <div class="login-divider"></div>
-
-            <p class="college-name">
-                FACEPrep Campus<br>
-                SDNB Vaishnav College for Women
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True
+    left_panel, right_panel = st.columns(
+        [1.25, 0.85],
+        gap="large",
+        vertical_alignment="center"
     )
 
-    _, center, _ = st.columns([1, 1.15, 1])
+    # ---------------- LEFT PANEL ----------------
 
-    with center:
+    with left_panel:
 
-        st.markdown(
-            """
-            <div class="login-heading">
-                <h2>Welcome Back!</h2>
-                <p>Sign in to continue to your workspace.</p>
+        st.markdown("""
+        <div class="brand-panel">
+
+            <div class="brand-top">
+                FACEPrep Campus
+                <span class="brand-cross">×</span>
+                SDNB
             </div>
-            """,
-            unsafe_allow_html=True
-        )
 
-        with st.form("login_form"):
+            <div class="brand-line"></div>
+
+            <div class="brand-heading">
+                SKILL<br>
+                DEVELOPMENT<br>
+                TRACKER
+            </div>
+
+            <div class="brand-subtitle">
+                CAMPUS SKILL DEVELOPMENT<br>
+                & MONITORING SYSTEM
+            </div>
+
+            <div class="brand-description">
+                A centralised platform to monitor student
+                skill development, academic progress,
+                assessments and mentor activities.
+            </div>
+
+            <div class="brand-footer">
+                LEARN  •  TRACK  •  GROW
+            </div>
+
+        </div>
+        """, unsafe_allow_html=True)
+
+    # ---------------- RIGHT PANEL ----------------
+
+    with right_panel:
+
+        st.markdown('<div class="login-card">', unsafe_allow_html=True)
+
+        st.markdown("""
+        <div class="login-card-heading">
+            <h2>Welcome Back</h2>
+            <p>Sign in to access your dashboard</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        with st.form("login_form", clear_on_submit=False):
 
             email = st.text_input(
                 "Email Address",
@@ -154,341 +152,258 @@ def login_page():
                 placeholder="Enter your password"
             )
 
-            submitted = st.form_submit_button(
+            login_button = st.form_submit_button(
                 "LOGIN",
                 use_container_width=True
             )
 
-        if submitted:
+            if login_button:
 
-            if not email.strip() or not password:
-                st.warning("Please enter your email and password.")
+                if not email or not password:
+                    st.error("Please enter your email and password.")
 
-            else:
-                try:
-
-                    client = get_auth_client()
-
-                    response = client.auth.sign_in_with_password({
-                        "email": email.strip(),
-                        "password": password
-                    })
-
-                    if not response.session:
-                        st.error("Unable to sign in. Please try again.")
-                        return
-
-                    user = response.user
-                    session = response.session
-
-                    # Store authenticated session
-                    st.session_state.access_token = (
-                        session.access_token
-                    )
-
-                    st.session_state.refresh_token = (
-                        session.refresh_token
-                    )
-
-                    # Retrieve the user's profile
-                    profile_response = (
-                        client.table("profiles")
-                        .select(
-                            "id,email,display_name,role,"
-                            "is_active,department_id"
-                        )
-                        .eq("id", str(user.id))
-                        .limit(1)
-                        .execute()
-                    )
-
-                    profiles = profile_response.data
-
-                    if not profiles:
-                        client.auth.sign_out()
-                        clear_login()
-
-                        st.error(
-                            "Your profile was not found. "
-                            "Please contact the administrator."
-                        )
-                        return
-
-                    profile = profiles[0]
-
-                    if not profile.get("is_active"):
-                        client.auth.sign_out()
-                        clear_login()
-
-                        st.error(
-                            "Your account is inactive. "
-                            "Please contact the administrator."
-                        )
-                        return
-
-                    role = str(
-                        profile.get("role", "")
-                    ).strip().lower()
-
-                    if role not in ("admin", "management", "mentor"):
-                        client.auth.sign_out()
-                        clear_login()
-
-                        st.error("Your account has an invalid role.")
-                        return
-
-                    st.session_state.user_profile = profile
-                    st.session_state.logged_in = True
-
-                    st.rerun()
-
-                except Exception as error:
-                    clear_login()
-
+                elif not SUPABASE_URL or not SUPABASE_KEY:
                     st.error(
-                        "Login failed. Please check your credentials "
-                        "or contact the administrator."
+                        "Supabase credentials are missing. "
+                        "Check your .env file or Streamlit Secrets."
                     )
 
-    st.markdown(
-        """
-        <div class="login-footer">
-            Authorized access only · Admin and Staff
+                else:
+                    try:
+                        client = create_supabase_client()
+
+                        response = client.auth.sign_in_with_password({
+                            "email": email.strip(),
+                            "password": password
+                        })
+
+                        user = response.user
+                        session = response.session
+
+                        if not user or not session:
+                            st.error("Login failed. Please try again.")
+
+                        else:
+                            profile_response = (
+                                client.table("profiles")
+                                .select(
+                                    "id,email,display_name,role,"
+                                    "is_active,department_id"
+                                )
+                                .eq("id", user.id)
+                                .maybe_single()
+                                .execute()
+                            )
+
+                            profile = profile_response.data
+
+                            if not profile:
+                                st.error(
+                                    "Your profile was not found. "
+                                    "Please contact the administrator."
+                                )
+
+                            elif not profile.get("is_active"):
+                                st.error(
+                                    "Your account is inactive. "
+                                    "Please contact the administrator."
+                                )
+
+                            else:
+                                st.session_state.logged_in = True
+                                st.session_state.access_token = (
+                                    session.access_token
+                                )
+                                st.session_state.refresh_token = (
+                                    session.refresh_token
+                                )
+                                st.session_state.user_profile = profile
+
+                                st.rerun()
+
+                    except Exception as error:
+                        st.error(
+                            "Unable to log in. Check your credentials "
+                            "or contact the administrator."
+                        )
+                        st.caption(str(error))
+
+        st.markdown("""
+        <div class="login-note">
+            Secure access for authorised Admin and Staff users.
         </div>
-        """,
-        unsafe_allow_html=True
-    )
+        """, unsafe_allow_html=True)
+
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    st.markdown('</div>', unsafe_allow_html=True)
 
 
-# ==================================================
-# AUTHENTICATION CHECK
-# ==================================================
+# --------------------------------------------------
+# AUTHENTICATED CLIENT
+# --------------------------------------------------
 
-if st.session_state.logged_in:
+def get_authenticated_client():
 
-    try:
+    client = create_supabase_client()
 
-        auth_client = get_auth_client()
+    if client is None:
+        return None
 
-        auth_client.auth.set_session(
+    if (
+        st.session_state.access_token
+        and st.session_state.refresh_token
+    ):
+        client.auth.set_session(
             st.session_state.access_token,
             st.session_state.refresh_token
         )
 
-        auth_user = auth_client.auth.get_user()
-
-        if not auth_user.user:
-            raise Exception("Session expired")
-
-    except Exception:
-        clear_login()
-        st.rerun()
+    return client
 
 
-# ==================================================
-# DISPLAY LOGIN FIRST
-# ==================================================
-
-if not st.session_state.logged_in:
-    login_page()
-    st.stop()
-
-
-# ==================================================
-# LOGGED-IN USER DETAILS
-# ==================================================
-
-profile = st.session_state.user_profile
-
-user_name = (
-    profile.get("display_name")
-    or profile.get("email")
-    or "User"
-)
-
-user_role = str(profile.get("role", "")).lower()
-display_role = get_display_role(user_role)
-
-
-# ==================================================
-# SIDEBAR BRANDING
-# ==================================================
-
-st.sidebar.markdown(
-    """
-    <div class="sidebar-brand">
-        <div class="sidebar-logo">🎓</div>
-        <h2>SKILL DEVELOPMENT TRACKER</h2>
-        <p>FACEPrep Campus</p>
-        <p>SDNB Vaishnav College for Women</p>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-st.sidebar.divider()
-
-st.sidebar.markdown(
-    f"""
-    <div class="user-card">
-        <div class="user-name">{user_name}</div>
-        <div class="user-role">{display_role}</div>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
-if st.sidebar.button(
-    "Logout",
-    use_container_width=True,
-    key="logout_button"
-):
-
-    try:
-        auth_client.auth.sign_out()
-    except Exception:
-        pass
-
-    clear_login()
-    st.rerun()
-
-st.sidebar.divider()
-
-
-# ==================================================
-# PAGE DEFINITIONS
-# ==================================================
+# --------------------------------------------------
+# APPLICATION PAGES
+# --------------------------------------------------
 
 PAGES = {
-    "dashboard": {
-        "title": "Dashboard",
-        "icon": "🏠",
-        "file": "dashboard.py"
-    },
-    "department_management": {
-        "title": "Department Management",
-        "icon": "🏢",
-        "file": "department_management.py"
-    },
-    "student_management": {
-        "title": "Student Management",
-        "icon": "🎓",
-        "file": "student_management.py"
-    },
-    "skills": {
-        "title": "Skill Management",
-        "icon": "📚",
-        "file": "skills.py"
-    },
-    "mentor_tracking": {
-        "title": "Mentor Tracking",
-        "icon": "👩‍🏫",
-        "file": "mentor_tracking.py"
-    },
-    "marks_entry": {
-        "title": "Marks Entry",
-        "icon": "📝",
-        "file": "marks_entry.py"
-    },
-    "classroom_observation": {
-        "title": "Classroom Observation",
-        "icon": "👀",
-        "file": "classroom_observation.py"
-    },
-    "weekly_reports": {
-        "title": "Weekly Reports",
-        "icon": "📊",
-        "file": "weekly_reports.py"
-    },
-    "excel_import": {
-        "title": "Excel Import",
-        "icon": "📥",
-        "file": "excel_import.py"
-    }
+    "Dashboard": ("pages/dashboard.py", "📊"),
+    "Department Management": ("pages/department_management.py", "🏢"),
+    "Student Management": ("pages/student_management.py", "👩‍🎓"),
+    "Skills Management": ("pages/skills.py", "📚"),
+    "Mentor Tracking": ("pages/mentor_tracking.py", "👨‍🏫"),
+    "Marks Entry": ("pages/marks_entry.py", "📝"),
+    "Classroom Observation": ("pages/classroom_observation.py", "🏫"),
+    "Weekly Reports": ("pages/weekly_reports.py", "📅"),
+    "Excel Import": ("pages/excel_import.py", "📥"),
 }
 
 
-# ==================================================
-# ROLE-BASED NAVIGATION
-# ==================================================
+def application_page():
 
-ADMIN_PAGES = list(PAGES.keys())
+    profile = st.session_state.user_profile
 
-STAFF_PAGES = [
-    "dashboard",
-    "student_management",
-    "skills",
-    "mentor_tracking",
-    "marks_entry",
-    "classroom_observation",
-    "weekly_reports"
-]
+    if not profile:
+        st.session_state.logged_in = False
+        st.rerun()
 
-if user_role == "admin":
-    allowed_pages = ADMIN_PAGES
-else:
-    # Management and mentors are displayed as Staff.
-    allowed_pages = STAFF_PAGES
+    role = str(profile.get("role", "")).lower()
 
+    display_name = (
+        profile.get("display_name")
+        or profile.get("email")
+        or "User"
+    )
 
-# ==================================================
-# CREATE NAVIGATION
-# ==================================================
+    if role not in ["admin", "management", "mentor"]:
+        st.error("Your account does not have an authorised role.")
+        st.stop()
 
-navigation_pages = []
-missing_pages = []
+    # Admin gets all pages.
+    # Management and Mentor get staff pages.
+    if role == "admin":
+        allowed_pages = list(PAGES.keys())
 
-for page_key in allowed_pages:
+    else:
+        allowed_pages = [
+            "Dashboard",
+            "Student Management",
+            "Skills Management",
+            "Mentor Tracking",
+            "Marks Entry",
+            "Classroom Observation",
+            "Weekly Reports",
+        ]
 
-    page_info = PAGES[page_key]
-    page_path = PAGES_DIR / page_info["file"]
+    # ---------------- SIDEBAR ----------------
 
-    if page_path.is_file():
+    with st.sidebar:
+
+        st.markdown("""
+        <div class="sidebar-brand">
+            <h2>SkillTrack</h2>
+            <p>Campus Monitoring System</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown("---")
+
+        st.markdown(
+            f"""
+            <div class="user-profile">
+                <div class="user-name">{display_name}</div>
+                <div class="user-role">{role.upper()}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        st.markdown("---")
+
+        if st.button("Logout", use_container_width=True):
+            try:
+                client = get_authenticated_client()
+                if client:
+                    client.auth.sign_out()
+            except Exception:
+                pass
+
+            st.session_state.logged_in = False
+            st.session_state.access_token = None
+            st.session_state.refresh_token = None
+            st.session_state.user_profile = None
+
+            st.rerun()
+
+    # ---------------- NAVIGATION ----------------
+
+    navigation_pages = []
+
+    for page_name in allowed_pages:
+
+        page_path, page_icon = PAGES[page_name]
+
+        if not (BASE_DIR / page_path).exists():
+            st.error(f"Page file not found: {page_path}")
+            st.stop()
 
         navigation_pages.append(
             st.Page(
-                str(page_path),
-                title=page_info["title"],
-                icon=page_info["icon"],
-                default=(page_key == "dashboard")
+                page_path,
+                title=page_name,
+                icon=page_icon
             )
         )
 
-    else:
-        missing_pages.append(page_info["file"])
+    selected_page = st.navigation(navigation_pages)
+    selected_page.run()
 
 
-if not navigation_pages:
-    st.error("No application pages were found.")
-    st.stop()
+# --------------------------------------------------
+# MAIN APPLICATION
+# --------------------------------------------------
 
+if st.session_state.logged_in:
 
-if missing_pages:
-    st.sidebar.warning(
-        "Missing pages: " + ", ".join(missing_pages)
-    )
+    try:
+        authenticated_client = get_authenticated_client()
 
+        if authenticated_client is None:
+            st.error("Supabase credentials are missing.")
+            st.stop()
 
-# ==================================================
-# SIDEBAR FOOTER
-# ==================================================
+        application_page()
 
-st.sidebar.divider()
+    except Exception as error:
+        st.error("Your session has expired. Please log in again.")
+        st.caption(str(error))
 
-st.sidebar.caption(
-    "Campus Skill Development & Placement Monitoring"
-)
+        st.session_state.logged_in = False
+        st.session_state.access_token = None
+        st.session_state.refresh_token = None
+        st.session_state.user_profile = None
 
-st.sidebar.caption("© 2026 FACEPrep Campus")
+        st.rerun()
 
-
-# ==================================================
-# APPLICATION NAVIGATION
-# ==================================================
-
-pg = st.navigation(
-    navigation_pages,
-    position="sidebar"
-)
-
-pg.run()
+else:
+    login_page()
