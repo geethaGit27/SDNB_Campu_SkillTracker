@@ -1,16 +1,19 @@
-
-import streamlit as st
 import os
+import streamlit as st
 
+from dotenv import load_dotenv
 from pathlib import Path
-from supabase import create_client, Client
+from supabase import create_client
+
+load_dotenv()
+
 
 # ==================================================
 # PAGE CONFIGURATION
 # ==================================================
 
 st.set_page_config(
-    page_title="Campus SkillTrack",
+    page_title="Skill Development Tracker",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -18,12 +21,11 @@ st.set_page_config(
 
 BASE_DIR = Path(__file__).resolve().parent
 PAGES_DIR = BASE_DIR / "pages"
+CSS_PATH = BASE_DIR / "styles" / "style.css"
 
 # ==================================================
 # LOAD CSS
 # ==================================================
-
-CSS_PATH = BASE_DIR / "styles" / "style.css"
 
 if CSS_PATH.exists():
     css = CSS_PATH.read_text(encoding="utf-8")
@@ -53,27 +55,48 @@ def get_auth_client():
         st.error("Supabase credentials are missing.")
         st.stop()
 
-    return create_client(
-        SUPABASE_URL,
-        SUPABASE_KEY
-    )
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
 # ==================================================
 # SESSION STATE
 # ==================================================
 
-if "logged_in" not in st.session_state:
+defaults = {
+    "logged_in": False,
+    "access_token": None,
+    "refresh_token": None,
+    "user_profile": None
+}
+
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
+
+
+def clear_login():
+
     st.session_state.logged_in = False
-
-if "access_token" not in st.session_state:
     st.session_state.access_token = None
-
-if "refresh_token" not in st.session_state:
     st.session_state.refresh_token = None
-
-if "user_profile" not in st.session_state:
     st.session_state.user_profile = None
+
+
+# ==================================================
+# ROLE DISPLAY
+# ==================================================
+
+def get_display_role(role):
+
+    role = str(role).lower()
+
+    if role == "admin":
+        return "Admin"
+
+    if role in ("management", "mentor"):
+        return "Staff"
+
+    return "Unknown"
 
 
 # ==================================================
@@ -84,24 +107,39 @@ def login_page():
 
     st.markdown(
         """
-        <div style="text-align:center; padding:35px 10px 15px;">
-            <h1 style="color:#1F4E79;">
-                🎓 Campus SkillTrack
-            </h1>
-            <p style="color:#64748B;">
+        <div class="login-brand">
+            <div class="login-icon">🎓</div>
+
+            <h1>SKILL DEVELOPMENT TRACKER</h1>
+
+            <p class="login-subtitle">
+                CAMPUS SKILL DEVELOPMENT & MONITORING SYSTEM
+            </p>
+
+            <div class="login-divider"></div>
+
+            <p class="college-name">
                 FACEPrep Campus<br>
                 SDNB Vaishnav College for Women
             </p>
-            <h3>Welcome Back</h3>
-            <p>Sign in to access your campus dashboard.</p>
         </div>
         """,
         unsafe_allow_html=True
     )
 
-    _, center, _ = st.columns([1, 1.3, 1])
+    _, center, _ = st.columns([1, 1.15, 1])
 
     with center:
+
+        st.markdown(
+            """
+            <div class="login-heading">
+                <h2>Welcome Back!</h2>
+                <p>Sign in to continue to your workspace.</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
         with st.form("login_form"):
 
@@ -117,96 +155,113 @@ def login_page():
             )
 
             submitted = st.form_submit_button(
-                "Sign In",
+                "LOGIN",
                 use_container_width=True
             )
 
         if submitted:
 
-            if not email or not password:
-                st.warning("Please enter email and password.")
-                return
+            if not email.strip() or not password:
+                st.warning("Please enter your email and password.")
 
-            try:
+            else:
+                try:
 
-                client = get_auth_client()
+                    client = get_auth_client()
 
-                # Authenticate user
-                response = client.auth.sign_in_with_password({
-                    "email": email.strip(),
-                    "password": password
-                })
+                    response = client.auth.sign_in_with_password({
+                        "email": email.strip(),
+                        "password": password
+                    })
 
-                if not response.session:
-                    st.error("Login failed. Please try again.")
-                    return
+                    if not response.session:
+                        st.error("Unable to sign in. Please try again.")
+                        return
 
-                user = response.user
+                    user = response.user
+                    session = response.session
 
-                # Store tokens in this Streamlit session
-                st.session_state.access_token = (
-                    response.session.access_token
-                )
-
-                st.session_state.refresh_token = (
-                    response.session.refresh_token
-                )
-
-                # Retrieve user profile
-                profile_response = (
-                    client.table("profiles")
-                    .select(
-                        "id,email,display_name,role,is_active"
+                    # Store authenticated session
+                    st.session_state.access_token = (
+                        session.access_token
                     )
-                    .eq("id", str(user.id))
-                    .limit(1)
-                    .execute()
-                )
 
-                profiles = profile_response.data
+                    st.session_state.refresh_token = (
+                        session.refresh_token
+                    )
 
-                if not profiles:
-                    client.auth.sign_out()
-                    st.session_state.access_token = None
-                    st.session_state.refresh_token = None
+                    # Retrieve the user's profile
+                    profile_response = (
+                        client.table("profiles")
+                        .select(
+                            "id,email,display_name,role,"
+                            "is_active,department_id"
+                        )
+                        .eq("id", str(user.id))
+                        .limit(1)
+                        .execute()
+                    )
+
+                    profiles = profile_response.data
+
+                    if not profiles:
+                        client.auth.sign_out()
+                        clear_login()
+
+                        st.error(
+                            "Your profile was not found. "
+                            "Please contact the administrator."
+                        )
+                        return
+
+                    profile = profiles[0]
+
+                    if not profile.get("is_active"):
+                        client.auth.sign_out()
+                        clear_login()
+
+                        st.error(
+                            "Your account is inactive. "
+                            "Please contact the administrator."
+                        )
+                        return
+
+                    role = str(
+                        profile.get("role", "")
+                    ).strip().lower()
+
+                    if role not in ("admin", "management", "mentor"):
+                        client.auth.sign_out()
+                        clear_login()
+
+                        st.error("Your account has an invalid role.")
+                        return
+
+                    st.session_state.user_profile = profile
+                    st.session_state.logged_in = True
+
+                    st.rerun()
+
+                except Exception as error:
+                    clear_login()
+
                     st.error(
-                        "Your profile is not registered. "
-                        "Please contact the administrator."
+                        "Login failed. Please check your credentials "
+                        "or contact the administrator."
                     )
-                    return
 
-                profile = profiles[0]
-
-                if not profile.get("is_active"):
-                    client.auth.sign_out()
-                    st.session_state.access_token = None
-                    st.session_state.refresh_token = None
-                    st.error("Your account is inactive.")
-                    return
-
-                role = str(profile.get("role", "")).lower()
-
-                if role not in ["admin", "management", "mentor"]:
-                    client.auth.sign_out()
-                    st.session_state.access_token = None
-                    st.session_state.refresh_token = None
-                    st.error("Your account has an invalid role.")
-                    return
-
-                st.session_state.user_profile = profile
-                st.session_state.logged_in = True
-
-                st.rerun()
-
-            except Exception:
-                st.error(
-                    "Login failed. Check your email and password, "
-                    "or contact the administrator."
-                )
+    st.markdown(
+        """
+        <div class="login-footer">
+            Authorized access only · Admin and Staff
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
 
 # ==================================================
-# RESTORE AUTHENTICATED SESSION
+# AUTHENTICATION CHECK
 # ==================================================
 
 if st.session_state.logged_in:
@@ -220,40 +275,40 @@ if st.session_state.logged_in:
             st.session_state.refresh_token
         )
 
-        # Verify the session is still valid
         auth_user = auth_client.auth.get_user()
 
         if not auth_user.user:
             raise Exception("Session expired")
 
     except Exception:
-
-        st.session_state.logged_in = False
-        st.session_state.access_token = None
-        st.session_state.refresh_token = None
-        st.session_state.user_profile = None
-
+        clear_login()
         st.rerun()
 
 
 # ==================================================
-# SHOW LOGIN IF NOT AUTHENTICATED
+# DISPLAY LOGIN FIRST
 # ==================================================
 
 if not st.session_state.logged_in:
-
     login_page()
     st.stop()
 
 
 # ==================================================
-# USER PROFILE
+# LOGGED-IN USER DETAILS
 # ==================================================
 
 profile = st.session_state.user_profile
 
-user_name = profile.get("display_name") or profile.get("email")
-user_role = profile.get("role", "").title()
+user_name = (
+    profile.get("display_name")
+    or profile.get("email")
+    or "User"
+)
+
+user_role = str(profile.get("role", "")).lower()
+display_role = get_display_role(user_role)
+
 
 # ==================================================
 # SIDEBAR BRANDING
@@ -261,14 +316,11 @@ user_role = profile.get("role", "").title()
 
 st.sidebar.markdown(
     """
-    <div style="padding:12px 5px 15px;">
-        <h2 style="font-size:21px; margin:0;">
-            🎓 Campus SkillTrack
-        </h2>
-        <p style="font-size:12px; color:#CBD5E1;">
-            FACEPrep Campus<br>
-            SDNB Vaishnav College
-        </p>
+    <div class="sidebar-brand">
+        <div class="sidebar-logo">🎓</div>
+        <h2>SKILL DEVELOPMENT TRACKER</h2>
+        <p>FACEPrep Campus</p>
+        <p>SDNB Vaishnav College for Women</p>
     </div>
     """,
     unsafe_allow_html=True
@@ -276,12 +328,20 @@ st.sidebar.markdown(
 
 st.sidebar.divider()
 
-st.sidebar.markdown(f"**{user_name}**")
-st.sidebar.caption(f"Role: {user_role}")
+st.sidebar.markdown(
+    f"""
+    <div class="user-card">
+        <div class="user-name">{user_name}</div>
+        <div class="user-role">{display_role}</div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 if st.sidebar.button(
-    "🚪 Logout",
-    use_container_width=True
+    "Logout",
+    use_container_width=True,
+    key="logout_button"
 ):
 
     try:
@@ -289,17 +349,14 @@ if st.sidebar.button(
     except Exception:
         pass
 
-    st.session_state.logged_in = False
-    st.session_state.access_token = None
-    st.session_state.refresh_token = None
-    st.session_state.user_profile = None
-
+    clear_login()
     st.rerun()
 
 st.sidebar.divider()
 
+
 # ==================================================
-# NAVIGATION PAGES
+# PAGE DEFINITIONS
 # ==================================================
 
 PAGES = {
@@ -350,6 +407,30 @@ PAGES = {
     }
 }
 
+
+# ==================================================
+# ROLE-BASED NAVIGATION
+# ==================================================
+
+ADMIN_PAGES = list(PAGES.keys())
+
+STAFF_PAGES = [
+    "dashboard",
+    "student_management",
+    "skills",
+    "mentor_tracking",
+    "marks_entry",
+    "classroom_observation",
+    "weekly_reports"
+]
+
+if user_role == "admin":
+    allowed_pages = ADMIN_PAGES
+else:
+    # Management and mentors are displayed as Staff.
+    allowed_pages = STAFF_PAGES
+
+
 # ==================================================
 # CREATE NAVIGATION
 # ==================================================
@@ -357,8 +438,9 @@ PAGES = {
 navigation_pages = []
 missing_pages = []
 
-for page_key, page_info in PAGES.items():
+for page_key in allowed_pages:
 
+    page_info = PAGES[page_key]
     page_path = PAGES_DIR / page_info["file"]
 
     if page_path.is_file():
@@ -369,34 +451,39 @@ for page_key, page_info in PAGES.items():
                 title=page_info["title"],
                 icon=page_info["icon"],
                 default=(page_key == "dashboard")
-        ))
+            )
+        )
 
     else:
         missing_pages.append(page_info["file"])
 
-# ==================================================
-# VALIDATE PAGES
-# ==================================================
 
 if not navigation_pages:
-    st.error("No page files found.")
+    st.error("No application pages were found.")
     st.stop()
+
 
 if missing_pages:
     st.sidebar.warning(
-        "Missing pages:\n" + "\n".join(missing_pages)
+        "Missing pages: " + ", ".join(missing_pages)
     )
 
+
 # ==================================================
-# FOOTER
+# SIDEBAR FOOTER
 # ==================================================
 
 st.sidebar.divider()
-st.sidebar.caption("Skill Development & Placement Monitoring")
+
+st.sidebar.caption(
+    "Campus Skill Development & Placement Monitoring"
+)
+
 st.sidebar.caption("© 2026 FACEPrep Campus")
 
+
 # ==================================================
-# RUN NAVIGATION
+# APPLICATION NAVIGATION
 # ==================================================
 
 pg = st.navigation(

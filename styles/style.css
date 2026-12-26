@@ -1,88 +1,278 @@
 
-/* CAMPUS SKILLTRACK - NAVY BLUE THEME */
+/* =========================================
+   SKILL DEVELOPMENT TRACKER
+   PROFESSIONAL NAVY BLUE THEME
+========================================= */
 
 .stApp {
-    background: #F4F6F9 !important;
+    background: #F4F6FA;
 }
 
-/* LEFT SIDEBAR */
+/* MAIN CONTENT */
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    max-width: 1450px;
+}
+
+/* LOGIN BRAND */
+
+.login-brand {
+    text-align: center;
+    padding: 35px 15px 20px;
+    margin: 0 auto 20px;
+}
+
+.login-icon {
+    font-size: 42px;
+    margin-bottom: 10px;
+}
+
+.login-brand h1 {
+    color: #142D4E;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+
+.login-subtitle {
+    color: #64748B;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.login-divider {
+    width: 75px;
+    height: 4px;
+    background: #D6A84B;
+    border-radius: 5px;
+    margin: 20px auto;
+}
+
+.college-name {
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* LOGIN HEADING */
+
+.login-heading {
+    text-align: center;
+    margin-top: 15px;
+    margin-bottom: 20px;
+}
+
+.login-heading h2 {
+    color: #142D4E;
+    font-size: 25px;
+    font-weight: 750;
+}
+
+.login-heading p {
+    color: #64748B;
+    font-size: 14px;
+}
+
+/* LOGIN FORM */
+
+div[data-testid="stForm"] {
+    background: #FFFFFF;
+    padding: 28px;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    box-shadow: 0 8px 28px rgba(20, 45, 78, 0.08);
+}
+
+/* LOGIN FOOTER */
+
+.login-footer {
+    text-align: center;
+    color: #64748B;
+    font-size: 12px;
+    padding: 30px 10px;
+}
+
+/* SIDEBAR */
+
 [data-testid="stSidebar"] {
-    background-color: #142D4E !important;
+    background: #142D4E;
 }
 
 [data-testid="stSidebar"] > div {
-    background-color: #142D4E !important;
+    background: #142D4E;
 }
+
+/* SIDEBAR BRAND */
+
+.sidebar-brand {
+    padding: 15px 5px 20px;
+    text-align: left;
+}
+
+.sidebar-logo {
+    font-size: 32px;
+    margin-bottom: 10px;
+}
+
+.sidebar-brand h2 {
+    color: #FFFFFF !important;
+    font-size: 19px;
+    line-height: 1.4;
+    font-weight: 800;
+}
+
+.sidebar-brand p {
+    color: #CBD5E1 !important;
+    font-size: 11px;
+    margin-bottom: 3px;
+}
+
+/* SIDEBAR USER CARD */
+
+.user-card {
+    background: #1F4167;
+    border: 1px solid #365777;
+    border-radius: 10px;
+    padding: 13px;
+    margin: 8px 0;
+}
+
+.user-name {
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.user-role {
+    display: inline-block;
+    background: #D6A84B;
+    color: #142D4E;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-top: 8px;
+}
+
+/* SIDEBAR TEXT */
 
 [data-testid="stSidebar"] p,
 [data-testid="stSidebar"] span,
 [data-testid="stSidebar"] label {
-    color: #FFFFFF !important;
+    color: #FFFFFF;
 }
 
-/* SIDEBAR BRANDING */
-[data-testid="stSidebar"] h2 {
-    color: #FFFFFF !important;
-}
+/* NAVIGATION */
 
-/* NAVIGATION LINKS */
 [data-testid="stSidebarNav"] a {
     color: #FFFFFF !important;
     border-radius: 8px;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
+    padding: 8px;
 }
 
 [data-testid="stSidebarNav"] a[aria-current="page"] {
-    background-color: #294F78 !important;
+    background: #294F78 !important;
     color: #FFFFFF !important;
 }
 
 [data-testid="stSidebarNav"] a:hover {
-    background-color: #294F78 !important;
+    background: #1F4167 !important;
 }
 
 /* PAGE HEADINGS */
+
 h1, h2, h3 {
-    color: #142D4E !important;
-    font-weight: 700 !important;
+    color: #142D4E;
+    font-weight: 750;
 }
 
 /* METRIC CARDS */
+
 [data-testid="stMetric"] {
-    background: #FFFFFF !important;
+    background: #FFFFFF;
     padding: 18px;
     border-radius: 12px;
     border: 1px solid #E2E8F0;
+    box-shadow: 0 3px 10px rgba(20, 45, 78, 0.04);
 }
 
 /* BUTTONS */
-.stButton > button {
-    background-color: #1F4E79 !important;
-    color: #FFFFFF !important;
-    border: none !important;
-    border-radius: 8px !important;
-    font-weight: 600;
+
+.stButton > button,
+.stFormSubmitButton > button {
+    background: #1F4E79;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    min-height: 42px;
+    font-weight: 700;
+    transition: 0.2s ease;
 }
 
-.stButton > button:hover {
-    background-color: #142D4E !important;
+.stButton > button:hover,
+.stFormSubmitButton > button:hover {
+    background: #142D4E;
+    color: #FFFFFF;
+    border: none;
 }
 
-/* INPUT FIELDS */
+/* INPUTS */
+
 .stTextInput input,
 .stNumberInput input,
 .stDateInput input,
 .stTextArea textarea {
-    border-radius: 7px !important;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    min-height: 42px;
 }
 
-/* DATA TABLES */
+.stTextInput input:focus,
+.stNumberInput input:focus {
+    border-color: #1F4E79;
+    box-shadow: 0 0 0 1px #1F4E79;
+}
+
+/* SELECT BOX */
+
+.stSelectbox div[data-baseweb="select"] {
+    border-radius: 8px;
+}
+
+/* TABLES */
+
 [data-testid="stDataFrame"] {
     border: 1px solid #E2E8F0;
     border-radius: 10px;
+    overflow: hidden;
 }
 
 /* DIVIDERS */
+
 hr {
-    border-color: #DCE4ED !important;
+    border-color: #DCE4ED;
+}
+
+/* RESPONSIVE LOGIN HEADING */
+
+@media screen and (max-width: 768px) {
+
+    .login-brand h1 {
+        font-size: 23px;
+    }
+
+    .login-subtitle {
+        font-size: 10px;
+        letter-spacing: 1px;
+    }
+
+    div[data-testid="stForm"] {
+        padding: 18px;
+    }
 }
