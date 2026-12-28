@@ -28,8 +28,8 @@ def get_setting(key):
     return os.getenv(key)
 
 
-SUPABASE_URL = get_setting("SUPABASE_URL")
-SUPABASE_KEY = get_setting("SUPABASE_KEY")
+SUPABASE_URL = get_setting("https://lysglfuklntastmjnfco.supabase.co")
+SUPABASE_KEY = get_setting("sb_publishable_SDjvtuKaIDVlDN9ugnGAgg_X-ykM_Id")
 
 
 # --------------------------------------------------
