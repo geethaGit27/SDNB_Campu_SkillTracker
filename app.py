@@ -6,9 +6,9 @@ import streamlit as st
 from dotenv import load_dotenv
 from supabase import create_client
 
-# --------------------------------------------------
+# ==================================================
 # CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 BASE_DIR = Path(__file__).resolve().parent
 PAGES_DIR = BASE_DIR / "pages"
@@ -19,249 +19,349 @@ st.set_page_config(
     page_title="Skill Development Tracker",
     page_icon="🎓",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
-# --------------------------------------------------
-# LOAD CSS
-# --------------------------------------------------
+# ==================================================
+# CSS LOADING
+# Supports styles/style.css OR styles.css
+# ==================================================
 
-css_file = BASE_DIR / "styles" / "style.css"
+css_candidates = [
+    BASE_DIR / "styles" / "style.css",
+    BASE_DIR / "styles.css"
+]
 
-if css_file.exists():
-    with open(css_file, "r", encoding="utf-8") as file:
+for css_file in css_candidates:
+    if css_file.exists():
         st.markdown(
-            f"<style>{file.read()}</style>",
+            f"<style>{css_file.read_text(encoding='utf-8')}</style>",
             unsafe_allow_html=True
         )
+        break
 
+# ==================================================
+# SUPABASE CREDENTIALS
+# ==================================================
 
-# --------------------------------------------------
-# SUPABASE SETTINGS
-# --------------------------------------------------
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 
-from dotenv import load_dotenv
-
-load_dotenv(BASE_DIR / ".env")
-
-SUPABASE_URL = ""
-SUPABASE_KEY = ""
-
-# First try Streamlit Cloud Secrets
 try:
-    SUPABASE_URL = st.secrets["SUPABASE_URL"]
-    SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
+    cloud_url = st.secrets.get("SUPABASE_URL", "")
+    cloud_key = st.secrets.get("SUPABASE_KEY", "")
+
+    if cloud_url:
+        SUPABASE_URL = cloud_url.strip()
+
+    if cloud_key:
+        SUPABASE_KEY = cloud_key.strip()
+
 except Exception:
     pass
 
-# Fall back to local .env
-if not SUPABASE_URL:
-    SUPABASE_URL = os.getenv("SUPABASE_URL", "")
-
-if not SUPABASE_KEY:
-    SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
-
-SUPABASE_URL = SUPABASE_URL.strip().rstrip("/")
-SUPABASE_KEY = SUPABASE_KEY.strip()
-
-# Check credentials without displaying their values
-if not SUPABASE_URL or not SUPABASE_KEY:
-    st.error("Supabase credentials are missing.")
-    st.write("URL detected:", bool(SUPABASE_URL))
-    st.write("Key detected:", bool(SUPABASE_KEY))
+SUPABASE_URL = SUPABASE_URL.rstrip("/")
 
 
+def get_supabase_client():
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return None
 
-# --------------------------------------------------
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+# ==================================================
 # SESSION STATE
-# --------------------------------------------------
+# ==================================================
 
-if "logged_in" not in st.session_state:
-    st.session_state.logged_in = False
+defaults = {
+    "logged_in": False,
+    "access_token": None,
+    "refresh_token": None,
+    "user_profile": None,
+}
 
-if "access_token" not in st.session_state:
-    st.session_state.access_token = None
-
-if "refresh_token" not in st.session_state:
-    st.session_state.refresh_token = None
-
-if "user_profile" not in st.session_state:
-    st.session_state.user_profile = None
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
 
 
-# --------------------------------------------------
-# LOGIN PAGE
-# --------------------------------------------------
+# ==================================================
+# BRANDING PANEL
+# ==================================================
 
-def login_page():
+def show_branding():
 
-    st.markdown('<div class="login-wrapper">', unsafe_allow_html=True)
+    st.markdown("""
+    <div class="brand-panel">
 
+        <div class="brand-top">
+            FACEPrep Campus
+            <span class="brand-cross">×</span>
+            SDNB
+        </div>
+
+        <div class="brand-line"></div>
+
+        <div class="brand-heading">
+            SKILL<br>
+            DEVELOPMENT<br>
+            TRACKER
+        </div>
+
+        <div class="brand-subtitle">
+            CAMPUS SKILL DEVELOPMENT<br>
+            & MONITORING SYSTEM
+        </div>
+
+        <div class="brand-description">
+            A centralised platform to monitor student
+            skill development, academic progress,
+            assessments and mentor activities.
+        </div>
+
+        <div class="brand-footer">
+            LEARN &nbsp; • &nbsp; TRACK &nbsp; • &nbsp; GROW
+        </div>
+
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# ==================================================
+# LOGIN FUNCTION
+# ==================================================
+
+def login_user(email, password):
+
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        st.error(
+            "Supabase credentials are missing. "
+            "Please check Streamlit Cloud Secrets."
+        )
+        return
+
+    try:
+        client = get_supabase_client()
+
+        response = client.auth.sign_in_with_password({
+            "email": email.strip(),
+            "password": password
+        })
+
+        user = response.user
+        session = response.session
+
+        if not user or not session:
+            st.error("Login failed. Please try again.")
+            return
+
+        profile_response = (
+            client.table("profiles")
+            .select(
+                "id,email,display_name,role,is_active,department_id"
+            )
+            .eq("id", user.id)
+            .maybe_single()
+            .execute()
+        )
+
+        profile = profile_response.data
+
+        if not profile:
+            st.error(
+                "Your authentication is successful, but your "
+                "staff profile has not been created. "
+                "Please contact the administrator."
+            )
+            return
+
+        if not profile.get("is_active"):
+            st.error(
+                "Your account is inactive. "
+                "Please contact the administrator."
+            )
+            return
+
+        role = str(profile.get("role", "")).lower()
+
+        if role not in ["admin", "management", "mentor"]:
+            st.error("Your account does not have an authorised role.")
+            return
+
+        st.session_state.logged_in = True
+        st.session_state.access_token = session.access_token
+        st.session_state.refresh_token = session.refresh_token
+        st.session_state.user_profile = profile
+
+        st.rerun()
+
+    except Exception as error:
+        st.error("Unable to log in. Please check your login details.")
+        st.caption(str(error))
+
+
+# ==================================================
+# SIGNUP FUNCTION
+# ==================================================
+
+def signup_user(name, email, password, confirm_password):
+
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        st.error("Supabase credentials are missing.")
+        return
+
+    if not name.strip() or not email.strip():
+        st.error("Please enter your name and email.")
+        return
+
+    if len(password) < 8:
+        st.error("Password must contain at least 8 characters.")
+        return
+
+    if password != confirm_password:
+        st.error("Passwords do not match.")
+        return
+
+    try:
+        client = get_supabase_client()
+
+        response = client.auth.sign_up({
+            "email": email.strip(),
+            "password": password,
+            "options": {
+                "data": {
+                    "display_name": name.strip()
+                }
+            }
+        })
+
+        if response.user:
+            st.success(
+                "Registration submitted successfully. "
+                "Please verify your email if email confirmation "
+                "is enabled. Contact the administrator to have "
+                "your Staff profile and access approved."
+            )
+
+    except Exception as error:
+        st.error("Registration could not be completed.")
+        st.caption(str(error))
+
+
+# ==================================================
+# HOMEPAGE
+# ==================================================
+
+def homepage():
+
+    # Real Streamlit columns, not HTML wrappers.
     left_panel, right_panel = st.columns(
-        [1.25, 0.85],
+        [1.15, 0.85],
         gap="large",
         vertical_alignment="center"
     )
 
-    # ---------------- LEFT PANEL ----------------
-
     with left_panel:
-
-        st.markdown("""
-        <div class="brand-panel">
-
-            <div class="brand-top">
-                FACEPrep Campus
-                <span class="brand-cross">×</span>
-                SDNB
-            </div>
-
-            <div class="brand-line"></div>
-
-            <div class="brand-heading">
-                SKILL<br>
-                DEVELOPMENT<br>
-                TRACKER
-            </div>
-
-            <div class="brand-subtitle">
-                CAMPUS SKILL DEVELOPMENT<br>
-                & MONITORING SYSTEM
-            </div>
-
-            <div class="brand-description">
-                A centralised platform to monitor student
-                skill development, academic progress,
-                assessments and mentor activities.
-            </div>
-
-            <div class="brand-footer">
-                LEARN  •  TRACK  •  GROW
-            </div>
-
-        </div>
-        """, unsafe_allow_html=True)
-
-    # ---------------- RIGHT PANEL ----------------
+        show_branding()
 
     with right_panel:
 
-        st.markdown('<div class="login-card">', unsafe_allow_html=True)
+        with st.container(border=True):
 
-        st.markdown("""
-        <div class="login-card-heading">
-            <h2>Welcome Back</h2>
-            <p>Sign in to access your dashboard</p>
-        </div>
-        """, unsafe_allow_html=True)
+            st.markdown("""
+            <div class="login-card-heading">
+                <h2>Welcome</h2>
+                <p>Access your campus skill development portal</p>
+            </div>
+            """, unsafe_allow_html=True)
 
-        with st.form("login_form", clear_on_submit=False):
-
-            email = st.text_input(
-                "Email Address",
-                placeholder="Enter your registered email"
-            )
-
-            password = st.text_input(
-                "Password",
-                type="password",
-                placeholder="Enter your password"
-            )
-
-            login_button = st.form_submit_button(
+            login_tab, signup_tab = st.tabs([
                 "LOGIN",
-                use_container_width=True
-            )
+                "SIGN UP"
+            ])
 
-            if login_button:
+            with login_tab:
 
-                if not email or not password:
-                    st.error("Please enter your email and password.")
+                with st.form("login_form"):
 
-                elif not SUPABASE_URL or not SUPABASE_KEY:
-                    st.error(
-                        "Supabase credentials are missing. "
-                        "Check your .env file or Streamlit Secrets."
+                    email = st.text_input(
+                        "Email Address",
+                        placeholder="Enter your registered email"
                     )
 
-                else:
-                    try:
-                        client = create_supabase_client()
+                    password = st.text_input(
+                        "Password",
+                        type="password",
+                        placeholder="Enter your password"
+                    )
 
-                        response = client.auth.sign_in_with_password({
-                            "email": email.strip(),
-                            "password": password
-                        })
+                    submitted = st.form_submit_button(
+                        "SIGN IN",
+                        use_container_width=True
+                    )
 
-                        user = response.user
-                        session = response.session
-
-                        if not user or not session:
-                            st.error("Login failed. Please try again.")
-
+                    if submitted:
+                        if not email or not password:
+                            st.error("Please enter email and password.")
                         else:
-                            profile_response = (
-                                client.table("profiles")
-                                .select(
-                                    "id,email,display_name,role,"
-                                    "is_active,department_id"
-                                )
-                                .eq("id", user.id)
-                                .maybe_single()
-                                .execute()
-                            )
+                            login_user(email, password)
 
-                            profile = profile_response.data
+            with signup_tab:
 
-                            if not profile:
-                                st.error(
-                                    "Your profile was not found. "
-                                    "Please contact the administrator."
-                                )
+                with st.form("signup_form"):
 
-                            elif not profile.get("is_active"):
-                                st.error(
-                                    "Your account is inactive. "
-                                    "Please contact the administrator."
-                                )
+                    name = st.text_input(
+                        "Full Name",
+                        placeholder="Enter your full name"
+                    )
 
-                            else:
-                                st.session_state.logged_in = True
-                                st.session_state.access_token = (
-                                    session.access_token
-                                )
-                                st.session_state.refresh_token = (
-                                    session.refresh_token
-                                )
-                                st.session_state.user_profile = profile
+                    new_email = st.text_input(
+                        "Email Address",
+                        placeholder="Enter your email"
+                    )
 
-                                st.rerun()
+                    new_password = st.text_input(
+                        "Create Password",
+                        type="password",
+                        placeholder="Minimum 8 characters"
+                    )
 
-                    except Exception as error:
-                        st.error(
-                            "Unable to log in. Check your credentials "
-                            "or contact the administrator."
+                    confirm_password = st.text_input(
+                        "Confirm Password",
+                        type="password",
+                        placeholder="Re-enter your password"
+                    )
+
+                    signup_submitted = st.form_submit_button(
+                        "CREATE ACCOUNT",
+                        use_container_width=True
+                    )
+
+                    if signup_submitted:
+                        signup_user(
+                            name,
+                            new_email,
+                            new_password,
+                            confirm_password
                         )
-                        st.caption(str(error))
 
-        st.markdown("""
-        <div class="login-note">
-            Secure access for authorised Admin and Staff users.
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown('</div>', unsafe_allow_html=True)
-
-    st.markdown('</div>', unsafe_allow_html=True)
+            st.markdown("""
+            <div class="login-note">
+                Secure portal access for authorised campus users.
+                <br>
+                FACEPrep Campus × SDNB Vaishnav College for Women
+            </div>
+            """, unsafe_allow_html=True)
 
 
-# --------------------------------------------------
-# AUTHENTICATED CLIENT
-# --------------------------------------------------
+# ==================================================
+# AUTHENTICATED SUPABASE CLIENT
+# ==================================================
 
 def get_authenticated_client():
 
-    client = create_supabase_client()
+    client = get_supabase_client()
 
     if client is None:
         return None
@@ -278,18 +378,24 @@ def get_authenticated_client():
     return client
 
 
-# --------------------------------------------------
-# APPLICATION PAGES
-# --------------------------------------------------
+# ==================================================
+# APPLICATION NAVIGATION
+# ==================================================
 
 PAGES = {
     "Dashboard": ("pages/dashboard.py", "📊"),
-    "Department Management": ("pages/department_management.py", "🏢"),
-    "Student Management": ("pages/student_management.py", "👩‍🎓"),
+    "Department Management": (
+        "pages/department_management.py", "🏢"
+    ),
+    "Student Management": (
+        "pages/student_management.py", "👩‍🎓"
+    ),
     "Skills Management": ("pages/skills.py", "📚"),
     "Mentor Tracking": ("pages/mentor_tracking.py", "👨‍🏫"),
     "Marks Entry": ("pages/marks_entry.py", "📝"),
-    "Classroom Observation": ("pages/classroom_observation.py", "🏫"),
+    "Classroom Observation": (
+        "pages/classroom_observation.py", "🏫"
+    ),
     "Weekly Reports": ("pages/weekly_reports.py", "📅"),
     "Excel Import": ("pages/excel_import.py", "📥"),
 }
@@ -311,16 +417,10 @@ def application_page():
         or "User"
     )
 
-    if role not in ["admin", "management", "mentor"]:
-        st.error("Your account does not have an authorised role.")
-        st.stop()
-
-    # Admin gets all pages.
-    # Management and Mentor get staff pages.
     if role == "admin":
         allowed_pages = list(PAGES.keys())
 
-    else:
+    elif role in ["management", "mentor"]:
         allowed_pages = [
             "Dashboard",
             "Student Management",
@@ -331,7 +431,9 @@ def application_page():
             "Weekly Reports",
         ]
 
-    # ---------------- SIDEBAR ----------------
+    else:
+        st.error("Unauthorised account.")
+        st.stop()
 
     with st.sidebar:
 
@@ -354,9 +456,8 @@ def application_page():
             unsafe_allow_html=True
         )
 
-        st.markdown("---")
+        if st.button("LOGOUT", use_container_width=True):
 
-        if st.button("Logout", use_container_width=True):
             try:
                 client = get_authenticated_client()
                 if client:
@@ -364,14 +465,10 @@ def application_page():
             except Exception:
                 pass
 
-            st.session_state.logged_in = False
-            st.session_state.access_token = None
-            st.session_state.refresh_token = None
-            st.session_state.user_profile = None
+            for key, value in defaults.items():
+                st.session_state[key] = value
 
             st.rerun()
-
-    # ---------------- NAVIGATION ----------------
 
     navigation_pages = []
 
@@ -395,31 +492,11 @@ def application_page():
     selected_page.run()
 
 
-# --------------------------------------------------
-# MAIN APPLICATION
-# --------------------------------------------------
+# ==================================================
+# MAIN
+# ==================================================
 
 if st.session_state.logged_in:
-
-    try:
-        authenticated_client = get_authenticated_client()
-
-        if authenticated_client is None:
-            st.error("Supabase credentials are missing.")
-            st.stop()
-
-        application_page()
-
-    except Exception as error:
-        st.error("Your session has expired. Please log in again.")
-        st.caption(str(error))
-
-        st.session_state.logged_in = False
-        st.session_state.access_token = None
-        st.session_state.refresh_token = None
-        st.session_state.user_profile = None
-
-        st.rerun()
-
+    application_page()
 else:
-    login_page()
+    homepage()

@@ -1,17 +1,14 @@
 
-/* -----------------------------------------
-   GENERAL
------------------------------------------ */
+/* =========================================
+   GLOBAL DESIGN
+========================================= */
 
 .stApp {
-    background: #F4F6FA;
-    font-family: "Segoe UI", sans-serif;
+    background: #F5F6F8;
+    font-family: "Segoe UI", Arial, sans-serif;
 }
 
-#MainMenu {
-    visibility: hidden;
-}
-
+#MainMenu,
 footer {
     visibility: hidden;
 }
@@ -20,31 +17,43 @@ header[data-testid="stHeader"] {
     background: transparent;
 }
 
-/* -----------------------------------------
-   LOGIN PAGE LAYOUT
------------------------------------------ */
+/* Remove excessive top spacing on homepage */
 
-.login-wrapper {
-    min-height: 85vh;
-    display: flex;
-    align-items: center;
+.block-container {
+    padding-top: 3rem;
+    padding-bottom: 2rem;
+    max-width: 1450px;
 }
+
+/* =========================================
+   LEFT BRAND PANEL
+========================================= */
 
 .brand-panel {
     min-height: 590px;
-    padding: 55px 45px;
-    background: linear-gradient(
-        140deg,
-        #102746 0%,
-        #173E68 60%,
-        #20527C 100%
-    );
+    padding: 55px 48px;
     border-radius: 22px;
-    color: white;
+
+    background:
+        radial-gradient(
+            circle at top right,
+            rgba(217, 180, 91, 0.15),
+            transparent 40%
+        ),
+        linear-gradient(
+            145deg,
+            #102746 0%,
+            #173E68 60%,
+            #244F75 100%
+        );
+
+    color: #FFFFFF;
+
     display: flex;
     flex-direction: column;
     justify-content: center;
-    box-shadow: 0 15px 40px rgba(15, 35, 60, 0.15);
+
+    box-shadow: 0 18px 45px rgba(16, 39, 70, 0.13);
 }
 
 .brand-top {
@@ -52,71 +61,73 @@ header[data-testid="stHeader"] {
     font-weight: 700;
     letter-spacing: 1px;
     color: #FFFFFF;
-    margin-bottom: 22px;
-}
-
-.brand-cross {
-    color: #D9B45B;
-    padding: 0 8px;
-}
-
-.brand-line {
-    width: 65px;
-    height: 4px;
-    background: #D9B45B;
-    margin-bottom: 35px;
-    border-radius: 5px;
-}
-
-.brand-heading {
-    font-size: clamp(36px, 4vw, 55px);
-    line-height: 1.13;
-    font-weight: 800;
-    letter-spacing: 1px;
-    color: #FFFFFF;
     margin-bottom: 25px;
 }
 
+.brand-cross {
+    color: #E0BD69;
+    padding: 0 9px;
+    font-size: 23px;
+}
+
+.brand-line {
+    width: 68px;
+    height: 4px;
+    background: #D9B45B;
+    border-radius: 10px;
+    margin-bottom: 35px;
+}
+
+.brand-heading {
+    font-size: clamp(36px, 4vw, 56px);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: 0.5px;
+    color: #FFFFFF;
+    margin-bottom: 27px;
+}
+
 .brand-subtitle {
-    font-size: 14px;
-    line-height: 1.8;
+    color: #E6CA83;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 2px;
-    color: #E3C779;
-    margin-bottom: 28px;
+    line-height: 1.8;
+    margin-bottom: 25px;
 }
 
 .brand-description {
-    font-size: 16px;
-    line-height: 1.8;
-    color: #D8E2EE;
-    max-width: 440px;
+    color: #DCE6F0;
+    font-size: 15px;
+    line-height: 1.9;
+    max-width: 420px;
 }
 
 .brand-footer {
-    margin-top: 55px;
+    color: #E6CA83;
     font-size: 12px;
-    letter-spacing: 3px;
     font-weight: 700;
-    color: #E3C779;
+    letter-spacing: 3px;
+    margin-top: 55px;
 }
 
-/* -----------------------------------------
-   LOGIN CARD
------------------------------------------ */
+/* =========================================
+   RIGHT LOGIN PANEL
+========================================= */
 
-.login-card {
+/* Streamlit bordered container */
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
     background: #FFFFFF;
-    padding: 38px 35px;
+    border: 1px solid #E8ECF1;
     border-radius: 20px;
-    border: 1px solid #E8ECF2;
-    box-shadow: 0 15px 45px rgba(25, 45, 75, 0.10);
-    margin: 20px 5px;
+    box-shadow: 0 15px 45px rgba(25, 45, 75, 0.08);
+    padding: 20px;
 }
 
 .login-card-heading {
     text-align: center;
-    margin-bottom: 30px;
+    padding: 12px 5px 22px;
 }
 
 .login-card-heading h2 {
@@ -127,46 +138,88 @@ header[data-testid="stHeader"] {
 }
 
 .login-card-heading p {
-    color: #7B8797;
-    font-size: 14px;
+    color: #8290A0;
+    font-size: 13px;
 }
 
-.login-card label {
-    color: #263B53;
+/* =========================================
+   TABS
+========================================= */
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 10px;
+    border-bottom: 1px solid #E8ECF1;
+}
+
+.stTabs [data-baseweb="tab"] {
+    color: #64748B;
+    font-weight: 700;
+    padding: 12px 20px;
+}
+
+.stTabs [aria-selected="true"] {
+    color: #173E68 !important;
+    border-bottom-color: #D0A94E !important;
+}
+
+/* =========================================
+   INPUT FIELDS
+========================================= */
+
+.stTextInput label {
+    color: #34465C;
+    font-size: 13px;
     font-weight: 600;
 }
 
-.login-card input {
+.stTextInput input {
+    background: #FAFBFC;
+    border: 1px solid #DCE2EA;
     border-radius: 9px;
+    min-height: 43px;
 }
 
-.login-card button[kind="primaryFormSubmit"],
-.login-card button[type="submit"] {
+.stTextInput input:focus {
+    border-color: #173E68;
+    box-shadow: 0 0 0 1px #173E68;
+}
+
+/* =========================================
+   FORM BUTTONS
+========================================= */
+
+.stFormSubmitButton button {
     background: #173E68;
-    color: white;
+    color: #FFFFFF;
+    border: none;
     border-radius: 9px;
     min-height: 45px;
     font-weight: 700;
+    letter-spacing: 0.5px;
+    transition: 0.2s ease;
+}
+
+.stFormSubmitButton button:hover {
+    background: #D0A94E;
+    color: #102746;
     border: none;
 }
 
-.login-card button[kind="primaryFormSubmit"]:hover,
-.login-card button[type="submit"]:hover {
-    background: #D0A94E;
-    color: #102746;
-}
+/* =========================================
+   LOGIN FOOTER
+========================================= */
 
 .login-note {
     text-align: center;
     color: #8993A1;
-    font-size: 12px;
-    margin-top: 25px;
-    line-height: 1.6;
+    font-size: 11px;
+    line-height: 1.8;
+    padding-top: 22px;
 }
 
-/* -----------------------------------------
+/* =========================================
    SIDEBAR
------------------------------------------ */
+========================================= */
 
 section[data-testid="stSidebar"] {
     background: #142D4E;
@@ -181,60 +234,36 @@ section[data-testid="stSidebar"] * {
 }
 
 .sidebar-brand h2 {
-    color: #FFFFFF;
     font-size: 27px;
     font-weight: 800;
-    margin-bottom: 0;
+    color: #FFFFFF;
 }
 
 .sidebar-brand p {
     color: #D5B86B;
     font-size: 12px;
-    letter-spacing: 1px;
 }
 
 .user-profile {
-    padding: 15px;
     background: rgba(255,255,255,0.09);
     border-radius: 10px;
-    margin: 10px 0;
+    padding: 15px;
 }
 
 .user-name {
     font-size: 15px;
     font-weight: 700;
-    color: #FFFFFF;
 }
 
 .user-role {
     font-size: 11px;
     color: #E4C879;
     margin-top: 5px;
-    letter-spacing: 1px;
 }
 
-/* -----------------------------------------
-   BUTTONS
------------------------------------------ */
-
-.stButton > button {
-    background: #173E68;
-    color: #FFFFFF;
-    border-radius: 8px;
-    border: none;
-    font-weight: 600;
-    padding: 10px 18px;
-}
-
-.stButton > button:hover {
-    background: #D0A94E;
-    color: #102746;
-    border: none;
-}
-
-/* -----------------------------------------
-   CONTENT
------------------------------------------ */
+/* =========================================
+   DASHBOARD
+========================================= */
 
 h1, h2, h3 {
     color: #17365D;
@@ -248,14 +277,18 @@ div[data-testid="stMetric"] {
     box-shadow: 0 4px 12px rgba(20, 45, 78, 0.04);
 }
 
-/* -----------------------------------------
-   RESPONSIVE
------------------------------------------ */
+/* =========================================
+   MOBILE RESPONSIVENESS
+========================================= */
 
 @media screen and (max-width: 768px) {
 
+    .block-container {
+        padding: 1rem;
+    }
+
     .brand-panel {
-        min-height: 400px;
+        min-height: 390px;
         padding: 35px 25px;
     }
 
@@ -263,11 +296,8 @@ div[data-testid="stMetric"] {
         font-size: 36px;
     }
 
-    .login-card {
-        padding: 28px 20px;
-    }
-
     .brand-footer {
         margin-top: 30px;
     }
+
 }
