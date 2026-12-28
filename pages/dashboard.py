@@ -1,303 +1,211 @@
 
 import streamlit as st
+from pathlib import Path
+import pandas as pd
 
-st.set_page_config(
-    page_title="Campus SkillTrack Dashboard",
-    page_icon="🎓",
-    layout="wide"
+from database import (
+    get_table_count,
+    get_all_records
 )
 
+
 # --------------------------------------------------
-# CUSTOM CSS
+# PAGE CONTENT
 # --------------------------------------------------
 
-st.markdown("""
-<style>
+st.title("🎓 CampusSkill Tracker")
+st.caption("Centralised Skill Development Monitoring & Management System")
 
-.stApp {
-    background-color: #f5f7fb;
-}
-
-.block-container {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-    max-width: 1450px;
-}
-
-.dashboard-header {
-    background: linear-gradient(120deg, #101f3d, #233f69);
-    padding: 35px;
-    border-radius: 16px;
-    color: white;
-    margin-bottom: 25px;
-}
-
-.dashboard-header h1 {
-    color: white;
-    font-size: 32px;
-    font-weight: 700;
-    margin-bottom: 8px;
-}
-
-.dashboard-header p {
-    color: #dbe5f5;
-    font-size: 15px;
-}
-
-.section-heading {
-    color: #172b4d;
-    font-size: 21px;
-    font-weight: 700;
-    margin-top: 25px;
-    margin-bottom: 15px;
-}
-
-.metric-card {
-    background: white;
-    border: 1px solid #e5eaf2;
-    border-radius: 12px;
-    padding: 20px;
-    min-height: 115px;
-    box-shadow: 0 3px 12px rgba(20, 40, 70, 0.04);
-}
-
-.metric-label {
-    color: #68778d;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.metric-value {
-    color: #172b4d;
-    font-size: 29px;
-    font-weight: 700;
-    margin-top: 8px;
-}
-
-.department-card {
-    background: white;
-    border: 1px solid #e5eaf2;
-    border-radius: 10px;
-    padding: 17px;
-    min-height: 90px;
-    margin-bottom: 12px;
-}
-
-.department-name {
-    color: #243957;
-    font-size: 14px;
-    font-weight: 650;
-}
-
-.module-card {
-    background: white;
-    border: 1px solid #e5eaf2;
-    border-radius: 12px;
-    padding: 18px;
-    min-height: 125px;
-    margin-bottom: 12px;
-}
-
-.module-title {
-    color: #172b4d;
-    font-size: 16px;
-    font-weight: 700;
-    margin-bottom: 7px;
-}
-
-.module-description {
-    color: #718096;
-    font-size: 13px;
-}
-
-.footer-text {
-    color: #8994a5;
-    text-align: center;
-    font-size: 12px;
-    padding-top: 30px;
-}
-
-</style>
-""", unsafe_allow_html=True)
+st.divider()
 
 
 # --------------------------------------------------
-# DASHBOARD HEADER
+# USER INFORMATION
 # --------------------------------------------------
 
-st.markdown("""
-<div class="dashboard-header">
+profile = st.session_state.get("user_profile")
 
-    <div style="font-size:14px; letter-spacing:2px;">
-        FACEPrep Campus × SDNB Vaishnav College for Women
-    </div>
+if not profile:
+    st.warning("Please log in to access the dashboard.")
+    st.stop()
 
-    <h1>Campus SkillTrack</h1>
+user_name = profile.get("display_name") or "User"
+user_email = profile.get("email") or ""
+user_role = profile.get("role", "mentor").upper()
 
-    <p>
-        Centralised Skill Development Monitoring & Management System
-    </p>
+st.markdown(f"### Welcome, {user_name} 👋")
+st.caption(f"{user_email}  |  Role: {user_role}")
 
-    <div style="margin-top:20px; font-size:13px; color:#f2d58a;">
-        LEARN &nbsp; • &nbsp; TRACK &nbsp; • &nbsp; GROW
-    </div>
-
-</div>
-""", unsafe_allow_html=True)
+st.divider()
 
 
 # --------------------------------------------------
-# WELCOME MESSAGE
+# DASHBOARD METRICS
 # --------------------------------------------------
 
-profile = st.session_state.get("profile", {})
+departments_count = get_table_count("departments")
+students_count = get_table_count("students")
+skills_count = get_table_count("skills")
+faculty_count = get_table_count("profiles")
+weekly_updates_count = get_table_count("weekly_updates")
 
-if not isinstance(profile, dict):
-    profile = {}
-
-display_name = (
-    profile.get("display_name")
-    or profile.get("email")
-    or "Campus Team"
-)
-
-st.markdown(f"""
-<div style="margin-bottom:22px;">
-    <div style="font-size:23px; font-weight:700; color:#172b4d;">
-        Welcome, {display_name}!
-    </div>
-    <div style="color:#718096; font-size:14px;">
-        Monitor academic skill development activities across all departments.
-    </div>
-</div>
-""", unsafe_allow_html=True)
+# Display unavailable counts as N/A rather than incorrectly showing zero.
+def metric_value(value):
+    return value if value is not None else "N/A"
 
 
-# --------------------------------------------------
-# SUMMARY METRICS
-# --------------------------------------------------
+st.subheader("Campus Overview")
 
-st.markdown('<div class="section-heading">Campus Overview</div>',
-            unsafe_allow_html=True)
+col1, col2, col3 = st.columns(3)
 
-col1, col2, col3, col4 = st.columns(4)
+with col1:
+    st.metric(
+        "Departments",
+        metric_value(departments_count)
+    )
 
-metrics = [
-    (col1, "Departments", "08"),
-    (col2, "Academic Batches", "03"),
-    (col3, "Skill Trackers", "32+"),
-    (col4, "Monitoring", "Weekly")
-]
+with col2:
+    st.metric(
+        "Students",
+        metric_value(students_count)
+    )
 
-for col, label, value in metrics:
-    with col:
-        st.markdown(f"""
-        <div class="metric-card">
-            <div class="metric-label">{label}</div>
-            <div class="metric-value">{value}</div>
-        </div>
-        """, unsafe_allow_html=True)
+with col3:
+    st.metric(
+        "Skills / Subjects",
+        metric_value(skills_count)
+    )
 
+col4, col5 = st.columns(2)
 
-# --------------------------------------------------
-# DEPARTMENT SECTION
-# --------------------------------------------------
+with col4:
+    st.metric(
+        "Faculty Accounts",
+        metric_value(faculty_count)
+    )
 
-st.markdown('<div class="section-heading">Academic Departments</div>',
-            unsafe_allow_html=True)
-
-departments = [
-    "B.Sc CS with AI",
-    "B.Sc DS and AI",
-    "B.Com Fintech and AI",
-    "BBA Digital Marketing and Business Analytics",
-    "BBA Fashion Management",
-    "BBA Airport and Airline Management",
-    "B.Sc Cloud Computing",
-    "B.Com Banking and Fintech"
-]
-
-department_columns = st.columns(4)
-
-for index, department in enumerate(departments):
-    with department_columns[index % 4]:
-        st.markdown(f"""
-        <div class="department-card">
-            <div class="department-name">
-                {department}
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+with col5:
+    st.metric(
+        "Weekly Updates",
+        metric_value(weekly_updates_count)
+    )
 
 
 # --------------------------------------------------
-# MANAGEMENT MODULES
+# DEPARTMENT OVERVIEW
 # --------------------------------------------------
 
-st.markdown('<div class="section-heading">Campus Management</div>',
-            unsafe_allow_html=True)
+st.divider()
+st.subheader("Department Overview")
 
-modules = [
-    ("👩‍🎓 Student Management",
-     "Manage student profiles, departments, batches and shifts.",
-     "Student Management"),
+departments = get_all_records("departments")
 
-    ("💻 Skill Management",
-     "Create skills, schedule sessions and manage skill trackers.",
-     "Skill Management"),
+if departments:
+    department_df = pd.DataFrame(departments)
 
-    ("👩‍🏫 Mentor Tracking",
-     "Monitor mentor activities and weekly skill development progress.",
-     "Mentor Tracking"),
+    # Display only available, useful columns.
+    preferred_columns = [
+        "id",
+        "name",
+        "department_name",
+        "code"
+    ]
 
-    ("📊 Marks Entry",
-     "Enter, upload and review student assessment marks.",
-     "Marks Entry"),
+    display_columns = [
+        column for column in preferred_columns
+        if column in department_df.columns
+    ]
 
-    ("📋 Classroom Observation",
-     "Record classroom observations and staff feedback.",
-     "Classroom Observation"),
+    if display_columns:
+        st.dataframe(
+            department_df[display_columns],
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.dataframe(
+            department_df,
+            use_container_width=True,
+            hide_index=True
+        )
 
-    ("📈 Weekly Reports",
-     "Review planned, completed and pending activities.",
-     "Weekly Reports"),
-
-    ("🏢 Department Management",
-     "Manage departments and academic information.",
-     "Department Management"),
-
-    ("📥 Excel Import",
-     "Import student details and assessment data using Excel.",
-     "Excel Import")
-]
-
-module_columns = st.columns(4)
-
-for index, (title, description, page_name) in enumerate(modules):
-    with module_columns[index % 4]:
-        st.markdown(f"""
-        <div class="module-card">
-            <div class="module-title">{title}</div>
-            <div class="module-description">{description}</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        if st.button(
-            "Open Module",
-            key=f"module_{index}",
-            use_container_width=True
-        ):
-            st.session_state["selected_page"] = page_name
-            st.rerun()
+else:
+    st.info(
+        "No departments are available yet, or your account "
+        "does not have permission to view them."
+    )
 
 
 # --------------------------------------------------
-# FOOTER
+# RECENT WEEKLY UPDATES
 # --------------------------------------------------
 
-st.markdown("""
-<div class="footer-text">
-    FACEPrep Campus | SDNB Vaishnav College for Women |
-    Campus SkillTrack © 2026
-</div>
-""", unsafe_allow_html=True)
+st.divider()
+st.subheader("Recent Weekly Updates")
+
+weekly_updates = get_all_records("weekly_updates")
+
+if weekly_updates:
+    updates_df = pd.DataFrame(weekly_updates)
+
+    # Select available columns only.
+    preferred_columns = [
+        "created_at",
+        "week",
+        "department",
+        "department_id",
+        "skill",
+        "subject",
+        "planned",
+        "completed",
+        "pending",
+        "students_covered",
+        "remarks"
+    ]
+
+    display_columns = [
+        column for column in preferred_columns
+        if column in updates_df.columns
+    ]
+
+    if display_columns:
+        st.dataframe(
+            updates_df[display_columns].head(10),
+            use_container_width=True,
+            hide_index=True
+        )
+    else:
+        st.dataframe(
+            updates_df.head(10),
+            use_container_width=True,
+            hide_index=True
+        )
+
+else:
+    st.info("No weekly updates have been submitted yet.")
+
+
+# --------------------------------------------------
+# QUICK ACCESS
+# --------------------------------------------------
+
+st.divider()
+st.subheader("Your Workspace")
+
+if user_role == "ADMIN":
+    st.markdown("""
+    - Manage departments and student records.
+    - Approve faculty registrations.
+    - Monitor skills, marks and weekly reports.
+    - Review classroom observations.
+    """)
+
+else:
+    st.markdown("""
+    - View assigned student and skill information.
+    - Update marks and student progress.
+    - Submit weekly progress reports.
+    - Review classroom observations.
+    """)
+
+st.caption("CampusSkill Tracker | FACEPrep Campus")

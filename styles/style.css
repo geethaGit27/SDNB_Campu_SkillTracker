@@ -1,145 +1,135 @@
 
 /* =========================================
-   GLOBAL DESIGN
+   CAMPUSSKILL TRACKER - GLOBAL STYLES
 ========================================= */
 
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --primary: #1e3a8a;
+    --primary-light: #2563eb;
+    --background: #f5f7fb;
+    --surface: #ffffff;
+    --text: #172554;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --success: #15803d;
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
 .stApp {
-    background: #F5F6F8;
-    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
 }
 
-#MainMenu,
-footer {
-    visibility: hidden;
-}
-
-header[data-testid="stHeader"] {
-    background: transparent;
-}
-
-/* Remove excessive top spacing on homepage */
+/* =========================================
+   MAIN CONTENT
+========================================= */
 
 .block-container {
-    padding-top: 3rem;
+    padding-top: 2rem;
     padding-bottom: 2rem;
     max-width: 1450px;
 }
 
+h1, h2, h3 {
+    color: var(--text);
+    font-weight: 700;
+}
+
+p, label {
+    color: #334155;
+}
+
 /* =========================================
-   LEFT BRAND PANEL
+   SIDEBAR
 ========================================= */
 
-.brand-panel {
-    min-height: 590px;
-    padding: 55px 48px;
-    border-radius: 22px;
-
-    background:
-        radial-gradient(
-            circle at top right,
-            rgba(217, 180, 91, 0.15),
-            transparent 40%
-        ),
-        linear-gradient(
-            145deg,
-            #102746 0%,
-            #173E68 60%,
-            #244F75 100%
-        );
-
-    color: #FFFFFF;
-
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-
-    box-shadow: 0 18px 45px rgba(16, 39, 70, 0.13);
+[data-testid="stSidebar"] {
+    background: #111827;
 }
 
-.brand-top {
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    color: #FFFFFF;
-    margin-bottom: 25px;
+[data-testid="stSidebar"] * {
+    color: #ffffff;
 }
 
-.brand-cross {
-    color: #E0BD69;
-    padding: 0 9px;
-    font-size: 23px;
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+    color: #e2e8f0;
 }
 
-.brand-line {
-    width: 68px;
-    height: 4px;
-    background: #D9B45B;
+[data-testid="stSidebar"] button {
+    border-radius: 8px;
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+.stButton > button {
+    border-radius: 9px;
+    min-height: 40px;
+    font-weight: 600;
+    transition: 0.2s ease;
+}
+
+.stButton > button:hover {
+    border-color: var(--primary-light);
+}
+
+/* =========================================
+   INPUT FIELDS
+========================================= */
+
+.stTextInput input,
+.stNumberInput input,
+.stDateInput input,
+.stTextArea textarea {
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+}
+
+.stSelectbox div[data-baseweb="select"] {
+    border-radius: 8px;
+}
+
+/* =========================================
+   METRIC CARDS
+========================================= */
+
+[data-testid="stMetric"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 18px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+[data-testid="stMetricLabel"] {
+    color: var(--muted);
+    font-weight: 600;
+}
+
+[data-testid="stMetricValue"] {
+    color: var(--primary);
+    font-weight: 800;
+}
+
+/* =========================================
+   DATA TABLES
+========================================= */
+
+[data-testid="stDataFrame"] {
+    border: 1px solid var(--border);
     border-radius: 10px;
-    margin-bottom: 35px;
+    overflow: hidden;
 }
 
-.brand-heading {
-    font-size: clamp(36px, 4vw, 56px);
-    font-weight: 800;
-    line-height: 1.12;
-    letter-spacing: 0.5px;
-    color: #FFFFFF;
-    margin-bottom: 27px;
-}
-
-.brand-subtitle {
-    color: #E6CA83;
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    line-height: 1.8;
-    margin-bottom: 25px;
-}
-
-.brand-description {
-    color: #DCE6F0;
-    font-size: 15px;
-    line-height: 1.9;
-    max-width: 420px;
-}
-
-.brand-footer {
-    color: #E6CA83;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    margin-top: 55px;
-}
-
-/* =========================================
-   RIGHT LOGIN PANEL
-========================================= */
-
-/* Streamlit bordered container */
-
-div[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #FFFFFF;
-    border: 1px solid #E8ECF1;
-    border-radius: 20px;
-    box-shadow: 0 15px 45px rgba(25, 45, 75, 0.08);
-    padding: 20px;
-}
-
-.login-card-heading {
-    text-align: center;
-    padding: 12px 5px 22px;
-}
-
-.login-card-heading h2 {
-    color: #17365D;
-    font-size: 29px;
-    font-weight: 800;
-    margin-bottom: 8px;
-}
-
-.login-card-heading p {
-    color: #8290A0;
-    font-size: 13px;
+[data-testid="stTable"] {
+    border-radius: 10px;
 }
 
 /* =========================================
@@ -147,157 +137,50 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 ========================================= */
 
 .stTabs [data-baseweb="tab-list"] {
-    gap: 10px;
-    border-bottom: 1px solid #E8ECF1;
+    gap: 12px;
 }
 
 .stTabs [data-baseweb="tab"] {
-    color: #64748B;
-    font-weight: 700;
-    padding: 12px 20px;
-}
-
-.stTabs [aria-selected="true"] {
-    color: #173E68 !important;
-    border-bottom-color: #D0A94E !important;
-}
-
-/* =========================================
-   INPUT FIELDS
-========================================= */
-
-.stTextInput label {
-    color: #34465C;
-    font-size: 13px;
     font-weight: 600;
 }
 
-.stTextInput input {
-    background: #FAFBFC;
-    border: 1px solid #DCE2EA;
-    border-radius: 9px;
-    min-height: 43px;
-}
-
-.stTextInput input:focus {
-    border-color: #173E68;
-    box-shadow: 0 0 0 1px #173E68;
-}
-
 /* =========================================
-   FORM BUTTONS
+   FORMS AND CONTAINERS
 ========================================= */
 
-.stFormSubmitButton button {
-    background: #173E68;
-    color: #FFFFFF;
-    border: none;
-    border-radius: 9px;
-    min-height: 45px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    transition: 0.2s ease;
-}
-
-.stFormSubmitButton button:hover {
-    background: #D0A94E;
-    color: #102746;
-    border: none;
-}
-
-/* =========================================
-   LOGIN FOOTER
-========================================= */
-
-.login-note {
-    text-align: center;
-    color: #8993A1;
-    font-size: 11px;
-    line-height: 1.8;
-    padding-top: 22px;
-}
-
-/* =========================================
-   SIDEBAR
-========================================= */
-
-section[data-testid="stSidebar"] {
-    background: #142D4E;
-}
-
-section[data-testid="stSidebar"] * {
-    color: #FFFFFF;
-}
-
-.sidebar-brand {
-    padding: 15px 5px;
-}
-
-.sidebar-brand h2 {
-    font-size: 27px;
-    font-weight: 800;
-    color: #FFFFFF;
-}
-
-.sidebar-brand p {
-    color: #D5B86B;
-    font-size: 12px;
-}
-
-.user-profile {
-    background: rgba(255,255,255,0.09);
-    border-radius: 10px;
-    padding: 15px;
-}
-
-.user-name {
-    font-size: 15px;
-    font-weight: 700;
-}
-
-.user-role {
-    font-size: 11px;
-    color: #E4C879;
-    margin-top: 5px;
-}
-
-/* =========================================
-   DASHBOARD
-========================================= */
-
-h1, h2, h3 {
-    color: #17365D;
-}
-
-div[data-testid="stMetric"] {
-    background: #FFFFFF;
-    border: 1px solid #E7EBF1;
-    padding: 18px;
+[data-testid="stForm"] {
+    background: #ffffff;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(20, 45, 78, 0.04);
+    padding: 20px;
+}
+
+[data-testid="stExpander"] {
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
 }
 
 /* =========================================
-   MOBILE RESPONSIVENESS
+   DIVIDERS AND CAPTIONS
 ========================================= */
 
-@media screen and (max-width: 768px) {
+hr {
+    border-color: var(--border);
+}
 
-    .block-container {
-        padding: 1rem;
-    }
+[data-testid="stCaptionContainer"] {
+    color: var(--muted);
+}
 
-    .brand-panel {
-        min-height: 390px;
-        padding: 35px 25px;
-    }
+/* =========================================
+   HIDE STREAMLIT BRANDING
+========================================= */
 
-    .brand-heading {
-        font-size: 36px;
-    }
+#MainMenu {
+    visibility: hidden;
+}
 
-    .brand-footer {
-        margin-top: 30px;
-    }
-
+footer {
+    visibility: hidden;
 }

@@ -1,502 +1,568 @@
-
+import streamlit as st
 import os
 from pathlib import Path
-
-import streamlit as st
 from dotenv import load_dotenv
-from supabase import create_client
 
-# ==================================================
-# CONFIGURATION
-# ==================================================
 
-BASE_DIR = Path(__file__).resolve().parent
-PAGES_DIR = BASE_DIR / "pages"
-
-load_dotenv(BASE_DIR / ".env")
-
+from database import supabase
+--------------------------------------------------
+PAGE CONFIGURATION
+--------------------------------------------------
 st.set_page_config(
-    page_title="Skill Development Tracker",
-    page_icon="🎓",
-    layout="wide",
-    initial_sidebar_state="collapsed"
+page_title="CampusSkill Tracker",
+page_icon="🎓",
+layout="wide",
+initial_sidebar_state="expanded"
+)
+from pathlib import Path
+
+css_path = Path(__file__).parent / "styles" / "style.css"
+
+if css_path.exists():
+    st.markdown(
+        f"<style>{css_path.read_text(encoding='utf-8')}</style>",
+        unsafe_allow_html=True
+    )
+--------------------------------------------------
+CUSTOM CSS
+--------------------------------------------------
+st.markdown("""
+
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', sans-serif;
+    }
+
+    .stApp {
+        background: #f5f7fb;
+    }
+
+    [data-testid="stSidebar"] {
+        background: #111827;
+    }
+
+    [data-testid="stSidebar"] * {
+        color: #ffffff;
+    }
+
+    .brand-title {
+        font-size: 38px;
+        font-weight: 800;
+        color: #172554;
+        line-height: 1.2;
+        margin-bottom: 10px;
+    }
+
+    .brand-subtitle {
+        font-size: 17px;
+        color: #475569;
+        line-height: 1.7;
+    }
+
+    .brand-tag {
+        color: #2563eb;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 2px;
+    }
+
+    .login-card {
+        background: white;
+        padding: 30px;
+        border-radius: 18px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 12px 35px rgba(15, 23, 42, 0.07);
+    }
+
+    .login-heading {
+        font-size: 26px;
+        font-weight: 750;
+        color: #172554;
+        margin-bottom: 5px;
+    }
+
+    .login-caption {
+        color: #64748b;
+        font-size: 14px;
+        margin-bottom: 22px;
+    }
+
+    .stButton > button {
+        border-radius: 9px;
+        font-weight: 600;
+        min-height: 42px;
+    }
+
+    div[data-testid="stForm"] {
+        background: white;
+        padding: 20px;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+    }
+
+    .section-heading {
+        color: #172554;
+        font-weight: 700;
+    }
+
+    #MainMenu {
+        visibility: hidden;
+    }
+
+    footer {
+        visibility: hidden;
+    }
+</style>
+
+
+""", unsafe_allow_html=True)
+--------------------------------------------------
+ENVIRONMENT
+--------------------------------------------------
+load_dotenv(Path(file).resolve().parent / ".env")
+--------------------------------------------------
+PAGE CONFIGURATION AND ACCESS
+--------------------------------------------------
+PAGES = {
+"Dashboard": ("pages/dashboard.py", "🏠"),
+
+"Department Management": (
+"pages/department_management.py", "🏢"
+),
+
+"Student Management": (
+"pages/student_management.py", "👨‍🎓"
+),
+
+"Skills Management": (
+"pages/skills.py", "📚"
+),
+
+"Mentor Tracking": (
+"pages/mentor_tracking.py", "👩‍🏫"
+),
+
+"Marks Entry": (
+"pages/marks_entry.py", "📝"
+),
+
+"Classroom Observation": (
+"pages/classroom_observation.py", "👀"
+),
+
+"Weekly Reports": (
+"pages/weekly_reports.py", "📊"
+),
+
+"Excel Import": (
+"pages/excel_import.py", "📂"
+),
+
+"Faculty Approval": (
+"pages/faculty_approval.py", "👩‍🏫"
+),
+}
+
+ROLE_PAGES = {
+"admin": list(PAGES.keys()),
+
+"management": [
+"Dashboard",
+"Student Management",
+"Skills Management",
+"Mentor Tracking",
+"Marks Entry",
+"Classroom Observation",
+"Weekly Reports",
+],
+
+"mentor": [
+"Dashboard",
+"Student Management",
+"Skills Management",
+"Mentor Tracking",
+"Marks Entry",
+"Classroom Observation",
+"Weekly Reports",
+],
+}
+--------------------------------------------------
+SESSION STATE
+--------------------------------------------------
+if "user_profile" not in st.session_state:
+st.session_state.user_profile = None
+
+if "login_mode" not in st.session_state:
+st.session_state.login_mode = "Faculty"
+--------------------------------------------------
+AUTHENTICATION HELPERS
+--------------------------------------------------
+def clear_login_session():
+try:
+supabase.auth.sign_out()
+except Exception:
+pass
+
+st.session_state.user_profile = None
+st.session_state.login_mode = "Faculty"
+
+def get_profile(user_id):
+response = (
+supabase.table("profiles")
+.select("*")
+.eq("id", user_id)
+.limit(1)
+.execute()
 )
 
-# ==================================================
-# CSS LOADING
-# Supports styles/style.css OR styles.css
-# ==================================================
+if response.data:
+return response.data[0]
 
-css_candidates = [
-    BASE_DIR / "styles" / "style.css",
-    BASE_DIR / "styles.css"
-]
+return None
 
-for css_file in css_candidates:
-    if css_file.exists():
-        st.markdown(
-            f"<style>{css_file.read_text(encoding='utf-8')}</style>",
-            unsafe_allow_html=True
-        )
-        break
-
-# ==================================================
-# SUPABASE CREDENTIALS
-# ==================================================
-
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
-
+def login_user(email, password, selected_role):
 try:
-    cloud_url = st.secrets.get("SUPABASE_URL", "")
-    cloud_key = st.secrets.get("SUPABASE_KEY", "")
+response = supabase.auth.sign_in_with_password({
+"email": email,
+"password": password
+})
 
-    if cloud_url:
-        SUPABASE_URL = cloud_url.strip()
+if not response.user:
+st.error("Login failed. Please check your credentials.")
+return
 
-    if cloud_key:
-        SUPABASE_KEY = cloud_key.strip()
+profile = get_profile(response.user.id)
 
-except Exception:
-    pass
+if not profile:
+st.error(
+"Your profile has not been created. "
+"Please contact the administrator."
+)
+return
 
-SUPABASE_URL = SUPABASE_URL.rstrip("/")
+if not profile.get("is_active", False):
+st.warning(
+"Your account is awaiting Admin approval. "
+"Please contact the administrator."
+)
+return
 
+actual_role = profile.get("role", "").lower()
 
-def get_supabase_client():
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        return None
+if selected_role == "Admin" and actual_role != "admin":
+st.error("This account does not have Admin access.")
+clear_login_session()
+return
 
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
+if selected_role == "Faculty" and actual_role not in [
+"management", "mentor"
+]:
+st.error("This account does not have Faculty access.")
+clear_login_session()
+return
 
+st.session_state.user_profile = profile
+st.success("Login successful!")
+st.rerun()
 
-# ==================================================
-# SESSION STATE
-# ==================================================
+except Exception as error:
+st.error(f"Login error: {error}")
 
-defaults = {
-    "logged_in": False,
-    "access_token": None,
-    "refresh_token": None,
-    "user_profile": None,
+def signup_user(name, email, password):
+try:
+response = supabase.auth.sign_up({
+"email": email,
+"password": password,
+"options": {
+"data": {
+"display_name": name,
+"requested_role": "faculty"
 }
-
-for key, value in defaults.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
-
-
-# ==================================================
-# BRANDING PANEL
-# ==================================================
-
-def show_branding():
-
-    st.markdown("""
-    <div class="brand-panel">
-
-        <div class="brand-top">
-            FACEPrep Campus
-            <span class="brand-cross">×</span>
-            SDNB
-        </div>
-
-        <div class="brand-line"></div>
-
-        <div class="brand-heading">
-            SKILL<br>
-            DEVELOPMENT<br>
-            TRACKER
-        </div>
-
-        <div class="brand-subtitle">
-            CAMPUS SKILL DEVELOPMENT<br>
-            & MONITORING SYSTEM
-        </div>
-
-        <div class="brand-description">
-            A centralised platform to monitor student
-            skill development, academic progress,
-            assessments and mentor activities.
-        </div>
-
-        <div class="brand-footer">
-            LEARN &nbsp; • &nbsp; TRACK &nbsp; • &nbsp; GROW
-        </div>
-
-    </div>
-    """, unsafe_allow_html=True)
-
-
-# ==================================================
-# LOGIN FUNCTION
-# ==================================================
-
-def login_user(email, password):
-
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        st.error(
-            "Supabase credentials are missing. "
-            "Please check Streamlit Cloud Secrets."
-        )
-        return
-
-    try:
-        client = get_supabase_client()
-
-        response = client.auth.sign_in_with_password({
-            "email": email.strip(),
-            "password": password
-        })
-
-        user = response.user
-        session = response.session
-
-        if not user or not session:
-            st.error("Login failed. Please try again.")
-            return
-
-        profile_response = (
-            client.table("profiles")
-            .select(
-                "id,email,display_name,role,is_active,department_id"
-            )
-            .eq("id", user.id)
-            .maybe_single()
-            .execute()
-        )
-
-        profile = profile_response.data
-
-        if not profile:
-            st.error(
-                "Your authentication is successful, but your "
-                "staff profile has not been created. "
-                "Please contact the administrator."
-            )
-            return
-
-        if not profile.get("is_active"):
-            st.error(
-                "Your account is inactive. "
-                "Please contact the administrator."
-            )
-            return
-
-        role = str(profile.get("role", "")).lower()
-
-        if role not in ["admin", "management", "mentor"]:
-            st.error("Your account does not have an authorised role.")
-            return
-
-        st.session_state.logged_in = True
-        st.session_state.access_token = session.access_token
-        st.session_state.refresh_token = session.refresh_token
-        st.session_state.user_profile = profile
-
-        st.rerun()
-
-    except Exception as error:
-        st.error("Unable to log in. Please check your login details.")
-        st.caption(str(error))
-
-
-# ==================================================
-# SIGNUP FUNCTION
-# ==================================================
-
-def signup_user(name, email, password, confirm_password):
-
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        st.error("Supabase credentials are missing.")
-        return
-
-    if not name.strip() or not email.strip():
-        st.error("Please enter your name and email.")
-        return
-
-    if len(password) < 8:
-        st.error("Password must contain at least 8 characters.")
-        return
-
-    if password != confirm_password:
-        st.error("Passwords do not match.")
-        return
-
-    try:
-        client = get_supabase_client()
-
-        response = client.auth.sign_up({
-            "email": email.strip(),
-            "password": password,
-            "options": {
-                "data": {
-                    "display_name": name.strip()
-                }
-            }
-        })
-
-        if response.user:
-            st.success(
-                "Registration submitted successfully. "
-                "Please verify your email if email confirmation "
-                "is enabled. Contact the administrator to have "
-                "your Staff profile and access approved."
-            )
-
-    except Exception as error:
-        st.error("Registration could not be completed.")
-        st.caption(str(error))
-
-
-# ==================================================
-# HOMEPAGE
-# ==================================================
-
-def homepage():
-
-    # Real Streamlit columns, not HTML wrappers.
-    left_panel, right_panel = st.columns(
-        [1.15, 0.85],
-        gap="large",
-        vertical_alignment="center"
-    )
-
-    with left_panel:
-        show_branding()
-
-    with right_panel:
-
-        with st.container(border=True):
-
-            st.markdown("""
-            <div class="login-card-heading">
-                <h2>Welcome</h2>
-                <p>Access your campus skill development portal</p>
-            </div>
-            """, unsafe_allow_html=True)
-
-            login_tab, signup_tab = st.tabs([
-                "LOGIN",
-                "SIGN UP"
-            ])
-
-            with login_tab:
-
-                with st.form("login_form"):
-
-                    email = st.text_input(
-                        "Email Address",
-                        placeholder="Enter your registered email"
-                    )
-
-                    password = st.text_input(
-                        "Password",
-                        type="password",
-                        placeholder="Enter your password"
-                    )
-
-                    submitted = st.form_submit_button(
-                        "SIGN IN",
-                        use_container_width=True
-                    )
-
-                    if submitted:
-                        if not email or not password:
-                            st.error("Please enter email and password.")
-                        else:
-                            login_user(email, password)
-
-            with signup_tab:
-
-                with st.form("signup_form"):
-
-                    name = st.text_input(
-                        "Full Name",
-                        placeholder="Enter your full name"
-                    )
-
-                    new_email = st.text_input(
-                        "Email Address",
-                        placeholder="Enter your email"
-                    )
-
-                    new_password = st.text_input(
-                        "Create Password",
-                        type="password",
-                        placeholder="Minimum 8 characters"
-                    )
-
-                    confirm_password = st.text_input(
-                        "Confirm Password",
-                        type="password",
-                        placeholder="Re-enter your password"
-                    )
-
-                    signup_submitted = st.form_submit_button(
-                        "CREATE ACCOUNT",
-                        use_container_width=True
-                    )
-
-                    if signup_submitted:
-                        signup_user(
-                            name,
-                            new_email,
-                            new_password,
-                            confirm_password
-                        )
-
-            st.markdown("""
-            <div class="login-note">
-                Secure portal access for authorised campus users.
-                <br>
-                FACEPrep Campus × SDNB Vaishnav College for Women
-            </div>
-            """, unsafe_allow_html=True)
-
-
-# ==================================================
-# AUTHENTICATED SUPABASE CLIENT
-# ==================================================
-
-def get_authenticated_client():
-
-    client = get_supabase_client()
-
-    if client is None:
-        return None
-
-    if (
-        st.session_state.access_token
-        and st.session_state.refresh_token
-    ):
-        client.auth.set_session(
-            st.session_state.access_token,
-            st.session_state.refresh_token
-        )
-
-    return client
-
-
-# ==================================================
-# APPLICATION NAVIGATION
-# ==================================================
-
-PAGES = {
-    "Dashboard": ("pages/dashboard.py", "📊"),
-    "Department Management": (
-        "pages/department_management.py", "🏢"
-    ),
-    "Student Management": (
-        "pages/student_management.py", "👩‍🎓"
-    ),
-    "Skills Management": ("pages/skills.py", "📚"),
-    "Mentor Tracking": ("pages/mentor_tracking.py", "👨‍🏫"),
-    "Marks Entry": ("pages/marks_entry.py", "📝"),
-    "Classroom Observation": (
-        "pages/classroom_observation.py", "🏫"
-    ),
-    "Weekly Reports": ("pages/weekly_reports.py", "📅"),
-    "Excel Import": ("pages/excel_import.py", "📥"),
 }
+})
 
+if response.user:
+st.success(
+"Registration submitted successfully. "
+"Your account will be available after Admin approval."
+)
+st.info(
+"If email confirmation is enabled in Supabase, "
+"please verify your email first."
+)
+else:
+st.error("Registration could not be completed.")
 
+except Exception as error:
+st.error(f"Signup error: {error}")
+--------------------------------------------------
+LOGIN / SIGNUP HOME PAGE
+--------------------------------------------------
+def home_page():
+
+left, right = st.columns([1.15, 0.85], gap="large")
+
+with left:
+st.write("")
+st.write("")
+st.markdown(
+'<div class="brand-tag">FACEPREP CAMPUS × SDNB VAISHNAV COLLEGE</div>',
+unsafe_allow_html=True
+)
+
+st.markdown(
+'<div class="brand-title">CampusSkill<br>Tracker</div>',
+unsafe_allow_html=True
+)
+
+st.markdown(
+"""
+<div class="brand-subtitle">
+Centralised Skill Development<br>
+Monitoring & Management System
+</div>
+""",
+unsafe_allow_html=True
+)
+
+st.write("")
+st.write("")
+
+st.markdown("### One platform. Every department.")
+st.markdown("""
+- Track student skill development.
+- Monitor faculty and department activities.
+- Manage marks, assessments and reports.
+- Monitor progress through centralised dashboards.
+""")
+
+st.write("")
+st.caption("Empowering students through structured skill development.")
+
+with right:
+st.write("")
+st.write("")
+
+st.markdown('<div class="login-card">', unsafe_allow_html=True)
+
+st.markdown(
+'<div class="login-heading">Welcome Back</div>',
+unsafe_allow_html=True
+)
+
+st.markdown(
+'<div class="login-caption">Sign in to continue to your workspace.</div>',
+unsafe_allow_html=True
+)
+
+login_tab, signup_tab = st.tabs(["LOGIN", "FACULTY SIGN UP"])
+
+# ---------------- LOGIN ----------------
+
+with login_tab:
+
+selected_role = st.radio(
+"Select Login Type",
+["Admin", "Faculty"],
+horizontal=True,
+key="login_role"
+)
+
+email = st.text_input(
+"Email Address",
+placeholder="Enter your registered email",
+key="login_email"
+)
+
+password = st.text_input(
+"Password",
+type="password",
+placeholder="Enter your password",
+key="login_password"
+)
+
+if st.button(
+f"Login as {selected_role}",
+use_container_width=True,
+type="primary"
+):
+if not email or not password:
+st.warning("Please enter your email and password.")
+else:
+login_user(email, password, selected_role)
+
+# ---------------- SIGN UP ----------------
+
+with signup_tab:
+
+st.markdown("### Faculty Registration")
+
+st.caption(
+"Register your faculty account. "
+"Admin approval is required before login."
+)
+
+faculty_name = st.text_input(
+"Full Name",
+placeholder="Enter your full name",
+key="signup_name"
+)
+
+faculty_email = st.text_input(
+"Email Address",
+placeholder="Enter your email",
+key="signup_email"
+)
+
+faculty_password = st.text_input(
+"Create Password",
+type="password",
+placeholder="Minimum 6 characters",
+key="signup_password"
+)
+
+confirm_password = st.text_input(
+"Confirm Password",
+type="password",
+key="signup_confirm"
+)
+
+if st.button(
+"Submit Registration",
+use_container_width=True,
+type="primary"
+):
+if not faculty_name or not faculty_email:
+st.warning("Please complete all fields.")
+
+elif len(faculty_password) < 6:
+st.warning("Password must contain at least 6 characters.")
+
+elif faculty_password != confirm_password:
+st.error("Passwords do not match.")
+
+else:
+signup_user(
+faculty_name,
+faculty_email,
+faculty_password
+)
+
+st.markdown('</div>', unsafe_allow_html=True)
+--------------------------------------------------
+AUTHENTICATED APPLICATION
+--------------------------------------------------
 def application_page():
 
-    profile = st.session_state.user_profile
+profile = st.session_state.user_profile
 
-    if not profile:
-        st.session_state.logged_in = False
-        st.rerun()
+role = profile.get("role", "").lower()
 
-    role = str(profile.get("role", "")).lower()
+if role not in ROLE_PAGES:
+st.error("Your account does not have an authorised role.")
+if st.button("Logout"):
+clear_login_session()
+st.rerun()
+st.stop()
 
-    display_name = (
-        profile.get("display_name")
-        or profile.get("email")
-        or "User"
-    )
+allowed_pages = ROLE_PAGES[role]
 
-    if role == "admin":
-        allowed_pages = list(PAGES.keys())
+navigation_pages = []
 
-    elif role in ["management", "mentor"]:
-        allowed_pages = [
-            "Dashboard",
-            "Student Management",
-            "Skills Management",
-            "Mentor Tracking",
-            "Marks Entry",
-            "Classroom Observation",
-            "Weekly Reports",
-        ]
+for page_name in allowed_pages:
 
-    else:
-        st.error("Unauthorised account.")
-        st.stop()
+if page_name not in PAGES:
+continue
 
-    with st.sidebar:
+page_path, page_icon = PAGES[page_name]
 
-        st.markdown("""
-        <div class="sidebar-brand">
-            <h2>SkillTrack</h2>
-            <p>Campus Monitoring System</p>
-        </div>
-        """, unsafe_allow_html=True)
+if not Path(page_path).exists():
+st.warning(f"Page file not found: {page_path}")
+continue
 
-        st.markdown("---")
+navigation_pages.append(
+st.Page(
+page_path,
+title=page_name,
+icon=page_icon
+)
+)
 
-        st.markdown(
-            f"""
-            <div class="user-profile">
-                <div class="user-name">{display_name}</div>
-                <div class="user-role">{role.upper()}</div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+if not navigation_pages:
+st.error("No pages are available for your account.")
+st.stop()
 
-        if st.button("LOGOUT", use_container_width=True):
+# Register navigation before using page links.
+selected_page = st.navigation(
+navigation_pages,
+position="sidebar"
+)
 
-            try:
-                client = get_authenticated_client()
-                if client:
-                    client.auth.sign_out()
-            except Exception:
-                pass
+# ---------------- SIDEBAR ----------------
 
-            for key, value in defaults.items():
-                st.session_state[key] = value
+with st.sidebar:
 
-            st.rerun()
+st.markdown("## 🎓 CampusSkill")
+st.caption("Skill Development Management")
 
-    navigation_pages = []
+st.divider()
 
-    for page_name in allowed_pages:
+st.markdown("### User Profile")
 
-        page_path, page_icon = PAGES[page_name]
+st.write(
+f"{profile.get('display_name') or 'User'}"
+)
 
-        if not (BASE_DIR / page_path).exists():
-            st.error(f"Page file not found: {page_path}")
-            st.stop()
+st.caption(profile.get("email", ""))
 
-        navigation_pages.append(
-            st.Page(
-                page_path,
-                title=page_name,
-                icon=page_icon
-            )
-        )
+st.info(f"Role: {role.upper()}")
 
-    selected_page = st.navigation(navigation_pages)
-    selected_page.run()
+st.divider()
 
+if "Dashboard" in allowed_pages:
+st.page_link(
+"pages/dashboard.py",
+label="Back to Dashboard",
+icon="🏠"
+)
 
-# ==================================================
-# MAIN
-# ==================================================
+st.divider()
 
-if st.session_state.logged_in:
-    application_page()
+if st.button(
+"Logout",
+use_container_width=True,
+type="secondary"
+):
+clear_login_session()
+st.rerun()
+
+st.caption("CampusSkill Tracker | FACEPrep Campus")
+
+# ---------------- PAGE CONTENT ----------------
+
+selected_page.run()
+--------------------------------------------------
+MAIN APPLICATION ROUTER
+--------------------------------------------------
+if st.session_state.user_profile is None:
+
+# The login screen is the only available page
+# until a user successfully signs in.
+selected_page = st.navigation(
+[
+st.Page(
+home_page,
+title="Welcome",
+icon="🎓",
+url_path="home"
+)
+],
+position="hidden"
+)
+
+selected_page.run()
+
 else:
-    homepage()
+application_page()
