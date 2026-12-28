@@ -1,4 +1,3 @@
-
 import os
 from pathlib import Path
 
@@ -6,21 +5,15 @@ import streamlit as st
 from dotenv import load_dotenv
 from supabase import create_client
 
-
-# --------------------------------------------------
-# ENVIRONMENT VARIABLES
-# --------------------------------------------------
-
+# Find the folder containing database.py
 BASE_DIR = Path(__file__).resolve().parent
 
-# Load local .env file
-load_dotenv(BASE_DIR / ".env", override=True)
+# Load .env from the project folder
+ENV_FILE = BASE_DIR / ".env"
+load_dotenv(dotenv_path=ENV_FILE, override=True)
 
 
 def get_setting(key):
-    """Read settings from Streamlit Cloud Secrets or local .env."""
-
-    # First try Streamlit secrets
     try:
         value = st.secrets.get(key)
         if value:
@@ -28,50 +21,34 @@ def get_setting(key):
     except Exception:
         pass
 
-    # Then try local environment variables
     value = os.getenv(key)
-
-    if value:
-        return str(value).strip()
-
-    return None
+    return str(value).strip() if value else None
 
 
-# IMPORTANT: Use variable names, NOT actual credentials
 SUPABASE_URL = get_setting("https://lysglfuklntastmjnfco.supabase.co")
 SUPABASE_KEY = get_setting("sb_publishable_SDjvtuKaIDVlDN9ugnGAgg_X-ykM_Id")
 
+# Safe diagnostic: prints only True/False, never credentials
+print("Database file:", __file__)
+print("Environment file exists:", ENV_FILE.exists())
+print("URL detected:", bool(SUPABASE_URL))
+print("Key detected:", bool(SUPABASE_KEY))
 
-# --------------------------------------------------
-# SUPABASE CONNECTION
-# --------------------------------------------------
+if not SUPABASE_URL or not SUPABASE_KEY:
+    st.error(
+        f"Supabase configuration is missing. "
+        f"URL detected: {bool(SUPABASE_URL)} | "
+        f"Key detected: {bool(SUPABASE_KEY)}"
+    )
+    st.stop()
 
 @st.cache_resource
 def get_supabase():
-
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        st.error(
-            "Supabase configuration is missing. "
-            f"URL detected: {bool(SUPABASE_URL)} | "
-            f"Key detected: {bool(SUPABASE_KEY)}"
-        )
-        st.stop()
-
-    try:
-        client = create_client(
-            SUPABASE_URL,
-            SUPABASE_KEY
-        )
-
-        return client
-
-    except Exception as error:
-        st.error(f"Unable to connect to Supabase: {error}")
-        st.stop()
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
-# Shared Supabase client
 supabase = get_supabase()
+
 
 
 def get_authenticated_supabase(access_token, refresh_token):
