@@ -230,6 +230,29 @@ def get_profile(user_id):
         return None
 
 
+def send_password_reset(email):
+
+    if not email or not email.strip():
+        st.warning("Please enter your registered email address.")
+        return
+
+    try:
+        supabase.auth.reset_password_for_email(
+            email.strip()
+        )
+
+        st.success(
+            "If this email is registered, "
+            "you will receive a password reset link."
+        )
+
+        st.info(
+            "Please check your inbox and spam folder."
+        )
+
+    except Exception as error:
+        st.error(f"Unable to send reset email: {error}")
+
 def login_user(email, password, selected_role):
 
     try:
@@ -451,6 +474,18 @@ def home_page():
                         password,
                         selected_role
                     )
+	
+            if st.button(
+                "Forgot Password?",
+                key="forgot_password",
+                use_container_width=True
+            ):
+                if not email:
+                    st.warning(
+                        "Enter your registered email address first."
+                    )
+                else:
+                    send_password_reset(email)
 
         # ---------------- SIGNUP TAB ----------------
 
