@@ -12,22 +12,32 @@ from supabase import create_client
 # --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
+
+# Load local .env file
+load_dotenv(BASE_DIR / ".env", override=True)
 
 
 def get_setting(key):
-    """Read a setting from Streamlit secrets or local environment."""
+    """Read settings from Streamlit Cloud Secrets or local .env."""
 
+    # First try Streamlit secrets
     try:
         value = st.secrets.get(key)
         if value:
-            return str(value)
+            return str(value).strip()
     except Exception:
         pass
 
-    return os.getenv(key)
+    # Then try local environment variables
+    value = os.getenv(key)
+
+    if value:
+        return str(value).strip()
+
+    return None
 
 
+# IMPORTANT: Use variable names, NOT actual credentials
 SUPABASE_URL = get_setting("https://lysglfuklntastmjnfco.supabase.co")
 SUPABASE_KEY = get_setting("sb_publishable_SDjvtuKaIDVlDN9ugnGAgg_X-ykM_Id")
 
@@ -38,36 +48,47 @@ SUPABASE_KEY = get_setting("sb_publishable_SDjvtuKaIDVlDN9ugnGAgg_X-ykM_Id")
 
 @st.cache_resource
 def get_supabase():
+
     if not SUPABASE_URL or not SUPABASE_KEY:
         st.error(
             "Supabase configuration is missing. "
-            "Check your .env file or Streamlit secrets."
+            f"URL detected: {bool(SUPABASE_URL)} | "
+            f"Key detected: {bool(SUPABASE_KEY)}"
         )
         st.stop()
 
     try:
-        return create_client(SUPABASE_URL, SUPABASE_KEY)
+        client = create_client(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        )
+
+        return client
 
     except Exception as error:
         st.error(f"Unable to connect to Supabase: {error}")
         st.stop()
 
 
-# Backward-compatible client used by existing pages and app.py.
+# Shared Supabase client
 supabase = get_supabase()
 
 
 def get_authenticated_supabase(access_token, refresh_token):
-    """
-    Create a separate client with the supplied user's session.
-    Use this for operations that require authenticated RLS access.
-    """
+    """Create a client with the authenticated user's session."""
 
     if not SUPABASE_URL or not SUPABASE_KEY:
         raise ValueError("Supabase configuration is missing.")
 
-    client = create_client(SUPABASE_URL, SUPABASE_KEY)
-    client.auth.set_session(access_token, refresh_token)
+    client = create_client(
+        SUPABASE_URL,
+        SUPABASE_KEY
+    )
+
+    client.auth.set_session(
+        access_token,
+        refresh_token
+    )
 
     return client
 
@@ -77,6 +98,7 @@ def get_authenticated_supabase(access_token, refresh_token):
 # --------------------------------------------------
 
 def get_user_profile(user_id):
+
     try:
         response = (
             supabase.table("profiles")
@@ -106,7 +128,6 @@ def get_all_users():
 # --------------------------------------------------
 
 def get_pending_faculty():
-    """Return inactive faculty accounts awaiting approval."""
 
     try:
         response = (
@@ -125,7 +146,6 @@ def get_pending_faculty():
 
 
 def approve_faculty(user_id, department_id=None):
-    """Activate a faculty account after Admin approval."""
 
     try:
         update_data = {
@@ -151,6 +171,7 @@ def approve_faculty(user_id, department_id=None):
 
 
 def deactivate_faculty(user_id):
+
     try:
         response = (
             supabase.table("profiles")
@@ -192,6 +213,7 @@ def delete_department(department_id):
 # --------------------------------------------------
 
 def get_all_records(table_name):
+
     try:
         response = (
             supabase.table(table_name)
@@ -207,6 +229,7 @@ def get_all_records(table_name):
 
 
 def get_record_by_id(table_name, record_id):
+
     try:
         response = (
             supabase.table(table_name)
@@ -224,6 +247,7 @@ def get_record_by_id(table_name, record_id):
 
 
 def insert_record(table_name, data):
+
     try:
         response = (
             supabase.table(table_name)
@@ -239,6 +263,7 @@ def insert_record(table_name, data):
 
 
 def update_record(table_name, record_id, data):
+
     try:
         response = (
             supabase.table(table_name)
@@ -255,6 +280,7 @@ def update_record(table_name, record_id, data):
 
 
 def delete_record(table_name, record_id):
+
     try:
         response = (
             supabase.table(table_name)
@@ -275,10 +301,6 @@ def delete_record(table_name, record_id):
 # --------------------------------------------------
 
 def get_table_count(table_name):
-    """
-    Return a count where the current user's RLS permissions
-    allow the table to be read.
-    """
 
     try:
         response = (
@@ -289,5 +311,6 @@ def get_table_count(table_name):
 
         return len(response.data or [])
 
-    except Exception:
+    except Exception as error:
+        print(f"Count error for {table_name}: {error}")
         return None
